@@ -4,7 +4,11 @@ import {
   sharedEnvironment,
   CHANGES_SHARED_DATA
 } from './fixtures.js'
-import { CASE_INTAKE_CLIENT_ID, caseSubmission } from './client.js'
+import {
+  CASE_INTAKE_CLIENT_ID,
+  CSOC_COMPLETION_EVENT,
+  caseSubmission
+} from './client.js'
 
 // submit-case.yml
 test.describe('Submit case (POST /cases)', () => {
@@ -28,6 +32,7 @@ test.describe('Submit case (POST /cases)', () => {
       submittedBy: CASE_INTAKE_CLIENT_ID,
       templateVersion: 'v1',
       sourceSystemId: submission.sourceSystemId,
+      completionEvent: CSOC_COMPLETION_EVENT,
       nation: submission.nation,
       orgId: submission.orgId,
       producerType: submission.producerType,
@@ -111,19 +116,24 @@ test.describe('Submit case (POST /cases)', () => {
       detail: "'sourceSystemId' is required and must be a non-empty string."
     },
     {
-      name: 'missing callbackUrl',
-      overrides: { callbackUrl: undefined },
-      detail: "'callbackUrl' is required and must be a non-empty string."
+      name: 'missing completionEvent',
+      overrides: { completionEvent: undefined },
+      detail: "'completionEvent' is required."
     },
     {
-      name: 'relative callbackUrl',
-      overrides: { callbackUrl: '/submissions/callback' },
-      detail: "'callbackUrl' must be an absolute http or https URL."
+      name: 'blank completionEvent.eventType',
+      overrides: {
+        completionEvent: { ...CSOC_COMPLETION_EVENT, eventType: ' ' }
+      },
+      detail:
+        "'completionEvent.eventType' is required and must be a non-empty string."
     },
     {
-      name: 'non-http callbackUrl',
-      overrides: { callbackUrl: 'ftp://source-system.example/callback' },
-      detail: "'callbackUrl' must be an absolute http or https URL."
+      name: 'completionEvent.payload that is not an object',
+      overrides: {
+        completionEvent: { ...CSOC_COMPLETION_EVENT, payload: 'Accepted' }
+      },
+      detail: "'completionEvent.payload' must be a JSON object."
     },
     {
       name: 'unknown nation',

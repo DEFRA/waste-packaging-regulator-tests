@@ -125,6 +125,35 @@ test.describe('List cases (GET /cases)', () => {
       )
     })
 
+    test('by producerType, repeated to match any of several', async ({
+      api
+    }) => {
+      const direct = await api.createCase({
+        orgId,
+        producerType: 'DIRECT_PRODUCER'
+      })
+      const scheme = await api.createCase({
+        orgId,
+        producerType: 'COMPLIANCE_SCHEME'
+      })
+
+      const directOnly = await (
+        await api.listCases({ orgId, producerType: 'DIRECT_PRODUCER' })
+      ).json()
+      const both = await (
+        await api.listCases(
+          new URLSearchParams([
+            ['orgId', orgId],
+            ['producerType', 'DIRECT_PRODUCER'],
+            ['producerType', 'COMPLIANCE_SCHEME']
+          ])
+        )
+      ).json()
+
+      expect(directOnly.items.map((i) => i.id)).toEqual([direct.id])
+      expect(both.items.map((i) => i.id)).toEqual([scheme.id, direct.id])
+    })
+
     test('by search on the start of the case id, ignoring case', async ({
       api
     }) => {

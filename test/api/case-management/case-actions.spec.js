@@ -8,15 +8,16 @@ import { caseworker } from './client.js'
 
 const CANCEL_REASON = 'Test cancellation.'
 
+// cancel-case.yml. Concluding a case no longer calls the source system back:
+// the service renders the case's completionEvent and publishes it to SNS
+// asynchronously, so these tests check the case and its timeline, and that a
+// completion event that can't be rendered refuses the action.
 test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
   test.skip(sharedEnvironment, CHANGES_SHARED_DATA)
 
   test.describe('cancel', () => {
-    test('cancels the case and sends the decision to the source system', async ({
-      api,
-      callbackServer
-    }) => {
-      const created = await api.createCase({ callbackUrl: callbackServer.url })
+    test('cancels the case and records the decision', async ({ api }) => {
+      const created = await api.createCase()
 
       const response = await api.applyAction(created.id, 'cancel', {
         decision: { reason: CANCEL_REASON }
@@ -33,6 +34,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
       expect(cancelled.timeline[0]).toMatchObject({
         action: 'state-changed',
         performedById: caseworker.id,
+        performedByName: caseworker.name,
         stateId: 'CANCELLED',
         details: {
           actionId: 'cancel',
@@ -41,98 +43,120 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
           'decision.reason': CANCEL_REASON
         }
       })
-      expect(callbackServer.requests).toHaveLength(1)
-      expect(callbackServer.requests[0]).toMatchObject({
-        method: 'PATCH',
-        url: '/submissions/callback',
-        body: {
-          status: 'Cancelled',
-          reason: CANCEL_REASON,
-          user: {
-            id: caseworker.id,
-            email: caseworker.email,
-            name: caseworker.name
-          }
-        }
-      })
     })
 
-    test('rejects a cancel without a reason with 400', async ({
-      api,
-      callbackServer
-    }) => {
-      const created = await api.createCase({ callbackUrl: callbackServer.url })
+    test('rejects a cancel without a reason with 400', async ({ api }) => {
+      const created = await api.createCase()
 
       const response = await api.applyAction(created.id, 'cancel', {
         decision: { reason: ' ' }
       })
 
       expect(response.status()).toBe(400)
-      expect((await response.json()).detail).toBe(
-        "Action 'cancel' requires decision field 'reason'."
-      )
-      expect(callbackServer.requests).toHaveLength(0)
+      expect(await response.json()).toMatchObject({
+        title: 'Invalid action',
+        detail: "Action 'cancel' requires decision field 'reason'."
+      })
     })
   })
 
   test.describe('accept', () => {
-    test('accepts the case and sends the decision to the source system', async ({
-      api,
-      callbackServer
-    }) => {
-      const created = await api.createCase({ callbackUrl: callbackServer.url })
+    test('accepts the case with no decision', async ({ api }) => {
+      const created = await api.createCase()
 
       const response = await api.applyAction(created.id, 'accept', {})
 
       expect(response.status()).toBe(200)
-      expect(await response.json()).toMatchObject({
+      const accepted = await response.json()
+      expect(accepted).toMatchObject({
         stateId: 'ACCEPTED',
         isTerminal: true,
         availableActions: []
       })
-      expect(callbackServer.requests[0]).toMatchObject({
-        method: 'PATCH',
-        body: { status: 'Accepted', user: { id: caseworker.id } }
+      expect(accepted.timeline[0]).toMatchObject({
+        action: 'state-changed',
+        performedById: caseworker.id,
+        performedByName: caseworker.name,
+        details: {
+          actionId: 'accept',
+          fromStateId: 'SUBMITTED',
+          toStateId: 'ACCEPTED'
+        }
       })
     })
   })
 
-  test.describe('when the source system refuses the decision', () => {
-    test('returns 502 and leaves the case in its state', async ({
-      api,
-      callbackServer
-    }) => {
-      callbackServer.respondWith(500)
-      const created = await api.createCase({ callbackUrl: callbackServer.url })
+  test.describe('when the completion event cannot be rendered', () => {
+    // CSoC's completion event has {{actor.email}} and {{actor.name}}
+    // placeholders, filled from the request's actorEmail and actorName.
+    for (const field of ['actorEmail', 'actorName']) {
+      const placeholder = field === 'actorEmail' ? 'actor.email' : 'actor.name'
 
-      const response = await api.applyAction(created.id, 'accept', {})
+      test(`refuses an action without ${field} with 400 and leaves the case open`, async ({
+        api
+      }) => {
+        const created = await api.createCase()
 
-      expect(response.status()).toBe(502)
-      expect((await response.json()).title).toBe(
-        'Source system callback failed'
-      )
-      const after = await (await api.getCase(created.id)).json()
-      expect(after.stateId).toBe('SUBMITTED')
-      expect(after.timeline[0]).toMatchObject({
-        action: 'callback-failed',
-        details: { actionId: 'accept', toStateId: 'ACCEPTED' }
+        const response = await api.applyAction(created.id, 'accept', {
+          [field]: undefined
+        })
+
+        expect(response.status()).toBe(400)
+        expect(await response.json()).toMatchObject({
+          title: 'Invalid action',
+          detail: `Event field '${placeholder}' has no value.`
+        })
+        const after = await (await api.getCase(created.id)).json()
+        expect(after.stateId).toBe('SUBMITTED')
+        expect(after.timeline.map((entry) => entry.action)).toEqual([
+          'case-created'
+        ])
       })
-    })
+    }
+  })
 
-    test('returns 502 when the callback URL cannot be reached', async ({
+  test.describe('actor fields', () => {
+    test('rejects an actorName over 256 characters with 400', async ({
       api
     }) => {
-      // The .example domain never resolves.
       const created = await api.createCase()
 
-      const response = await api.applyAction(created.id, 'cancel', {
-        decision: { reason: CANCEL_REASON }
+      const response = await api.applyAction(created.id, 'accept', {
+        actorName: 'a'.repeat(257)
       })
 
-      expect(response.status()).toBe(502)
-      const after = await (await api.getCase(created.id)).json()
-      expect(after.stateId).toBe('SUBMITTED')
-      expect(after.timeline[0].details.reason).toContain('could not be reached')
+      expect(response.status()).toBe(400)
+      expect((await response.json()).detail).toBe(
+        'Actor name must be 256 characters or fewer.'
+      )
+    })
+
+    test('rejects an actorEmail over 320 characters with 400', async ({
+      api
+    }) => {
+      const created = await api.createCase()
+
+      const response = await api.applyAction(created.id, 'accept', {
+        actorEmail: `${'a'.repeat(310)}@example.com`
+      })
+
+      expect(response.status()).toBe(400)
+      expect((await response.json()).detail).toBe(
+        'Actor email must be 320 characters or fewer.'
+      )
+    })
+
+    test('trims the actorName recorded on the timeline', async ({ api }) => {
+      const created = await api.createCase()
+
+      const response = await api.applyAction(created.id, 'accept', {
+        actorName: `  ${caseworker.name}  `
+      })
+
+      expect(response.status()).toBe(200)
+      expect((await response.json()).timeline[0].performedByName).toBe(
+        caseworker.name
+      )
     })
   })
 

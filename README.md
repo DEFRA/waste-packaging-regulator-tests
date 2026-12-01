@@ -132,18 +132,23 @@ The `setup` project saves the session to `playwright/.auth/nation<ID>.<environme
 `test/api/case-management/` calls the `waste-regulator-case-management` API directly, covering every request in that repo's Bruno collection (`bruno/`): health, readiness, OpenAPI, submit, list, get, assign, unassign, add note and apply action (accept / cancel). They run from `playwright.api.config.js`, with no browser or sign-in, so the browser suites above don't pick them up.
 
 ```bash
-npm run test:api:local   # against http://localhost:8085
-npm run test:api         # against ENVIRONMENT (default: dev)
+npm run test:api:case-management:local   # against http://localhost:8085
+npm run test:api:case-management         # against ENVIRONMENT (default: dev)
 ```
 
-| Variable                                                                              | Purpose                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `caseManagementBaseURL`                                                               | Overrides the service URL (defaults: `local` → `http://localhost:8085`, `dev` → the CDP ephemeral-protected URL).                                                              |
-| `CDP_API_KEY`, `AUTH_SHARED_SECRET__CASE_INTAKE`, `AUTH_SHARED_SECRET__MANAGEMENT_FE` | Needed for deployed environments only. They're the same secrets as the Bruno `dev` environment; requests are signed when they're set.                                          |
-| `caseManagementCallbackHost`                                                          | Host the service uses to reach the tests' callback stub when a case is accepted or cancelled. Default `localhost`; use `host.docker.internal` when the service runs in Docker. |
+Requests are sent the way the Bruno collection sends them. `POST /cases` goes as the Case Intake Processor, with the CSoC `completionEvent` template. Every other request goes as the regulator frontend, with the caseworker's id and nation in `x-cdp-user-*` headers and their name and email in the body as `actorName` and `actorEmail`.
+
+Concluding a case doesn't call the source system back: the service publishes the rendered completion event to SNS asynchronously. The accept and cancel tests check the case and its timeline, and that an action is refused when its completion event can't be rendered; they don't check the published message.
+
+| Variable                                                   | Purpose                                                                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `caseManagementBaseURL`                                    | Overrides the service URL (defaults: `local` → `http://localhost:8085`, `dev` → the CDP ephemeral-protected URL).                                |
+| `CDP_API_KEY`                                              | The CDP gateway's `x-api-key`. Needed for deployed environments only.                                                                            |
+| `AUTH_API_KEY__MANAGEMENT_FE`, `AUTH_API_KEY__CASE_INTAKE` | Each caller's API key, sent in `x-cdp-auth-key` when set. Needed for deployed environments only; the same values as the Bruno `dev` environment. |
 
 Tests that create or change cases only run when `ENVIRONMENT` is `local` or `github`. Against dev or test, only the read-only tests run (health, OpenAPI, list, get, and auth refusals).
 
+<<<<<<< Updated upstream
 ## API tests (waste obligations)
 
 `test/api/waste-obligations/` calls the `waste-obligations` API directly, as a consumer of it, covering three requests from the `Waste-Obligations.API` Postman collection: search compliance declarations, search unsubmitted compliance declarations, and read an organisation's obligations (including checking that its obligated tonnages add up to the unsubmitted search's `totalObligatedTonnage`). The tests check successful responses only; the collection's read-a-compliance-declaration request, and validation and authentication errors, are not covered. Every request is a GET, so the whole suite is read-only and safe against shared dev/test data. It is the `waste-obligations` project in `playwright.api.config.js`.
@@ -166,6 +171,24 @@ The tests never use fixed IDs: every organisation they read comes from one of th
 
 Reading an organisation's obligations calls waste-organisations and the PRN common backend. Locally those point at the service's compose WireMock, which has no stubs, so those tests skip there. To run the service locally, start `mongodb` and `wiremock` from the `waste-obligations` repo's `compose.yml`, then run `dotnet run --project ./src/Api --launch-profile Api`.
 
+=======
+### Running the service locally with docker compose
+
+`compose.yml` builds `waste-regulator-case-management` from source and runs it with its own MongoDB replica set (the service writes in transactions). By default it clones the `main` branch of [DEFRA/waste-regulator-case-management](https://github.com/DEFRA/waste-regulator-case-management) from GitHub over SSH (`git@github.com:DEFRA/waste-regulator-case-management.git#main`), so you don't need a checkout. The build uses your SSH agent, so you need an SSH key that GitHub accepts, loaded in the agent (`ssh-add -l` lists the loaded keys). Set `CASE_MANAGEMENT_PATH` to build a local checkout, another branch, or the repo over HTTPS where there's no SSH key, such as a CI runner. The service runs in `Development`, so requests don't need caller API keys.
+
+```bash
+docker compose up --build --wait waste-regulator-case-management   # clones main from GitHub over SSH
+npm run test:api:case-management:local
+
+# Build a local checkout, another branch, or over HTTPS (no SSH key) instead:
+CASE_MANAGEMENT_PATH=../waste-regulator-case-management docker compose up --build --wait waste-regulator-case-management
+CASE_MANAGEMENT_PATH=git@github.com:DEFRA/waste-regulator-case-management.git#my-branch docker compose up --build --wait waste-regulator-case-management
+CASE_MANAGEMENT_PATH=https://github.com/DEFRA/waste-regulator-case-management.git#main docker compose up --build --wait waste-regulator-case-management
+
+docker compose down
+```
+
+>>>>>>> Stashed changes
 ## Cross-browser testing
 
 Browser projects are defined in `playwright.config.js`, mirroring `waste-obligations-journey-tests`. They all share the session saved by the auth `setup` project.

@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 
 // Callers and headers mirror the Bruno collection in
 // waste-regulator-case-management/bruno (opencollection.yml): POST /cases is
@@ -21,39 +21,36 @@ export const otherCaseworker = {
   nation: 'ENGLAND'
 }
 
-// The secrets are only set for deployed environments. Locally the service
-// runs in Development and trusts unsigned headers.
-const secrets = {
-  [CASE_INTAKE_CLIENT_ID]: process.env.AUTH_SHARED_SECRET__CASE_INTAKE,
-  [FRONTEND_CLIENT_ID]: process.env.AUTH_SHARED_SECRET__MANAGEMENT_FE
+// The completion event a CSoC case is submitted with, as in the Bruno
+// collection's submit-case.yml. When the case concludes, the service renders
+// the payload's placeholders and publishes it to SNS.
+export const CSOC_COMPLETION_EVENT = {
+  eventType: 'csoc.case.concluded',
+  payload: {
+    status: '{{state.callbackStatus}}',
+    reason: '{{decision.reason}}',
+    user: {
+      id: '{{actor.id}}',
+      email: '{{actor.email}}',
+      name: '{{actor.name}}'
+    }
+  }
 }
 
-// Signs the request as described in the service's BFF signing contract
-// (docs/cdp-deployment.md): the nine-line v3 form, HMAC-SHA256, base64.
-function signedHeaders(clientId, user) {
-  const secret = secrets[clientId]
-  if (!secret) return {}
+// Each caller's API key, sent in x-cdp-auth-key (the service's "caller API
+// keys" in docs/cdp-deployment.md). They're only set for deployed
+// environments: locally the service runs in Development and trusts the
+// caller headers without a key.
+const callerApiKeys = {
+  [CASE_INTAKE_CLIENT_ID]: process.env.AUTH_API_KEY__CASE_INTAKE,
+  [FRONTEND_CLIENT_ID]: process.env.AUTH_API_KEY__MANAGEMENT_FE
+}
 
-  const timestamp = new Date().toISOString()
-  const nonce = `${Date.now()}-${randomUUID()}`
-  const payload = [
-    'v3',
-    clientId,
-    user?.id ?? '',
-    user?.name ?? '',
-    '',
-    user?.nation ?? '',
-    user?.email ?? '',
-    timestamp,
-    nonce
-  ].join('\n')
-
+function callerHeaders(clientId) {
+  const apiKey = callerApiKeys[clientId]
   return {
-    'x-cdp-auth-timestamp': timestamp,
-    'x-cdp-auth-nonce': nonce,
-    'x-cdp-auth-signature': createHmac('sha256', secret)
-      .update(payload)
-      .digest('base64')
+    'x-cdp-client-id': clientId,
+    ...(apiKey ? { 'x-cdp-auth-key': apiKey } : {})
   }
 }
 
@@ -62,29 +59,35 @@ function apiKeyHeader() {
 }
 
 export function intakeHeaders() {
-  return {
-    ...apiKeyHeader(),
-    'x-cdp-client-id': CASE_INTAKE_CLIENT_ID,
-    ...signedHeaders(CASE_INTAKE_CLIENT_ID)
-  }
+  return { ...apiKeyHeader(), ...callerHeaders(CASE_INTAKE_CLIENT_ID) }
 }
 
-// A user property left null is not sent, e.g. { ...caseworker, nation: null }
-// for a caller with no nation.
+// The caseworker's id and nation are headers; their name and email go in the
+// body of each request that changes a case (see actor below). A user property
+// left null is not sent, e.g. { ...caseworker, nation: null } for a caller
+// with no nation.
 export function caseworkerHeaders(user = caseworker) {
   const userHeaders = {
     'x-cdp-user-id': user.id,
-    'x-cdp-user-name': user.name,
-    'x-cdp-user-nation': user.nation,
-    'x-cdp-user-email': user.email
+    'x-cdp-user-nation': user.nation
   }
   return {
     ...apiKeyHeader(),
-    'x-cdp-client-id': FRONTEND_CLIENT_ID,
+    ...callerHeaders(FRONTEND_CLIENT_ID),
     ...Object.fromEntries(
       Object.entries(userHeaders).filter(([, value]) => value != null)
-    ),
-    ...signedHeaders(FRONTEND_CLIENT_ID, user)
+    )
+  }
+}
+
+// The actorName (and, for actions, actorEmail) fields the regulator frontend
+// adds to a request body. A field the body sets wins, so a test can send its
+// own value or leave one out with undefined.
+function withActor(body, user, { email = false } = {}) {
+  return {
+    actorName: user.name,
+    ...(email ? { actorEmail: user.email } : {}),
+    ...body
   }
 }
 
@@ -92,7 +95,7 @@ export function caseSubmission(overrides = {}) {
   return {
     caseType: 'CSoC',
     sourceSystemId: randomUUID(),
-    callbackUrl: 'https://source-system.example/submissions/callback',
+    completionEvent: CSOC_COMPLETION_EVENT,
     nation: caseworker.nation,
     orgId: randomUUID(),
     producerType: 'DIRECT_PRODUCER',
@@ -148,27 +151,33 @@ export class CaseManagementApi {
   assignCase(id, body, { user = caseworker } = {}) {
     return this.request.post(`cases/${encodeURIComponent(id)}/assign`, {
       headers: caseworkerHeaders(user),
-      data: body
+      data: withActor(body, user)
     })
   }
 
-  unassignCase(id, { user = caseworker } = {}) {
+  unassignCase(id, { user = caseworker, body = {} } = {}) {
     return this.request.post(`cases/${encodeURIComponent(id)}/unassign`, {
-      headers: caseworkerHeaders(user)
+      headers: caseworkerHeaders(user),
+      data: withActor(body, user)
     })
   }
 
   addNote(id, body, { user = caseworker } = {}) {
     return this.request.post(`cases/${encodeURIComponent(id)}/notes`, {
       headers: caseworkerHeaders(user),
-      data: body
+      data: withActor(body, user)
     })
   }
 
+  // Concluding a case renders its completion event, which needs the actor's
+  // name and email, so both are sent.
   applyAction(id, actionId, body, { user = caseworker } = {}) {
     return this.request.post(
       `cases/${encodeURIComponent(id)}/actions/${encodeURIComponent(actionId)}`,
-      { headers: caseworkerHeaders(user), data: body }
+      {
+        headers: caseworkerHeaders(user),
+        data: withActor(body, user, { email: true })
+      }
     )
   }
 }
