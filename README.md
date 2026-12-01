@@ -56,6 +56,7 @@ The `PROFILE` environment variable selects which specs run. `utils/profile.js` r
 | `accessibility` | `csoc_journey.spec.js` only                                     | One test per screen; an axe-core scan runs after each test.                                                    |
 | `security`      | `csoc_journey.spec.js` only                                     | Browser traffic goes through OWASP ZAP for passive (optionally active) scanning.                               |
 | `compatibility` | Tests tagged `@compat` (a smoke subset of the functional specs) | Runs real interactions in each browser: on BrowserStack's real browsers, or on Chrome/Edge in the PR workflow. |
+| `api`           | Every spec in `test/api/`, from `playwright.api.config.js`      | Calls the backend APIs directly, with no browser or sign-in. Against dev/test only the read-only tests run.    |
 
 `csoc_journey.spec.js` visits every screen and state once (lists, search, detail, accept and cancel flows, validation errors). This gives the accessibility and security profiles full screen coverage without running the whole functional suite.
 
@@ -92,6 +93,15 @@ npm run test:compatibility
 ```
 
 See [Compatibility testing (BrowserStack)](#compatibility-testing-browserstack).
+
+### API
+
+```bash
+npm run test:api         # every API suite, against ENVIRONMENT (default: dev)
+npm run test:api:local   # against locally running services
+```
+
+The API tests have their own config (`playwright.api.config.js`), so `npm test` with `PROFILE=api` stops with an error instead of running the browser suites. In the CDP container, `PROFILE=api` runs `npm run test:api`, sending requests through the platform's egress proxy (`HTTPS_PROXY` / `HTTP_PROXY`). See [API tests (case management)](#api-tests-case-management) and [API tests (waste obligations)](#api-tests-waste-obligations).
 
 ### Local
 
@@ -142,36 +152,12 @@ Concluding a case doesn't call the source system back: the service publishes the
 
 | Variable                                                   | Purpose                                                                                                                                          |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `caseManagementBaseURL`                                    | Overrides the service URL (defaults: `local` → `http://localhost:8085`, `dev` → the CDP ephemeral-protected URL).                                |
+| `caseManagementBaseURL`                                    | The service URL, set in each `.env` file (`local` → `http://localhost:8085`, `dev` → the CDP ephemeral-protected URL, blank in `test`).          |
 | `CDP_API_KEY`                                              | The CDP gateway's `x-api-key`. Needed for deployed environments only.                                                                            |
 | `AUTH_API_KEY__MANAGEMENT_FE`, `AUTH_API_KEY__CASE_INTAKE` | Each caller's API key, sent in `x-cdp-auth-key` when set. Needed for deployed environments only; the same values as the Bruno `dev` environment. |
 
 Tests that create or change cases only run when `ENVIRONMENT` is `local` or `github`. Against dev or test, only the read-only tests run (health, OpenAPI, list, get, and auth refusals).
 
-<<<<<<< Updated upstream
-## API tests (waste obligations)
-
-`test/api/waste-obligations/` calls the `waste-obligations` API directly, as a consumer of it, covering three requests from the `Waste-Obligations.API` Postman collection: search compliance declarations, search unsubmitted compliance declarations, and read an organisation's obligations (including checking that its obligated tonnages add up to the unsubmitted search's `totalObligatedTonnage`). The tests check successful responses only; the collection's read-a-compliance-declaration request, and validation and authentication errors, are not covered. Every request is a GET, so the whole suite is read-only and safe against shared dev/test data. It is the `waste-obligations` project in `playwright.api.config.js`.
-
-```bash
-npm run test:api:waste-obligations:local   # against http://localhost:8080
-npm run test:api:waste-obligations         # against ENVIRONMENT (default: dev)
-```
-
-| Variable                              | Purpose                                                                                                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `wasteObligationsBaseURL`             | Overrides the service URL (defaults: `local` → `http://localhost:8080`, `dev` / `test` → the CDP ephemeral-protected URL).                                                     |
-| `WASTE_OBLIGATIONS_API_CLIENT_SECRET` | Basic auth password for the `WastePackagingRegulatorsFrontend` client, as in the Postman collection. Needed for deployed environments; locally the `Developer` client is used. |
-| `WASTE_OBLIGATIONS_API_CLIENT_ID`     | Overrides the Basic auth client ID.                                                                                                                                            |
-| `CDP_API_KEY`                         | The CDP gateway's `x-api-key`, needed for deployed environments.                                                                                                               |
-| `WASTE_OBLIGATIONS_OBLIGATION_YEAR`   | Obligation year the tests query. Default `2026`.                                                                                                                               |
-| `WASTE_OBLIGATIONS_DOWNSTREAM`        | Set to `true` to run the tests that need waste-organisations and the PRN common backend when `ENVIRONMENT` is `local` or `github`.                                             |
-
-The tests never use fixed IDs: every organisation they read comes from one of the searches, and a test skips when the search finds nothing it needs.
-
-Reading an organisation's obligations calls waste-organisations and the PRN common backend. Locally those point at the service's compose WireMock, which has no stubs, so those tests skip there. To run the service locally, start `mongodb` and `wiremock` from the `waste-obligations` repo's `compose.yml`, then run `dotnet run --project ./src/Api --launch-profile Api`.
-
-=======
 ### Running the service locally with docker compose
 
 `compose.yml` builds `waste-regulator-case-management` from source and runs it with its own MongoDB replica set (the service writes in transactions). By default it clones the `main` branch of [DEFRA/waste-regulator-case-management](https://github.com/DEFRA/waste-regulator-case-management) from GitHub over SSH (`git@github.com:DEFRA/waste-regulator-case-management.git#main`), so you don't need a checkout. The build uses your SSH agent, so you need an SSH key that GitHub accepts, loaded in the agent (`ssh-add -l` lists the loaded keys). Set `CASE_MANAGEMENT_PATH` to build a local checkout, another branch, or the repo over HTTPS where there's no SSH key, such as a CI runner. The service runs in `Development`, so requests don't need caller API keys.
@@ -188,7 +174,28 @@ CASE_MANAGEMENT_PATH=https://github.com/DEFRA/waste-regulator-case-management.gi
 docker compose down
 ```
 
->>>>>>> Stashed changes
+## API tests (waste obligations)
+
+`test/api/waste-obligations/` calls the `waste-obligations` API directly, as a consumer of it, covering three requests from the `Waste-Obligations.API` Postman collection: search compliance declarations, search unsubmitted compliance declarations, and read an organisation's obligations (including checking that its obligated tonnages add up to the unsubmitted search's `totalObligatedTonnage`). The tests check successful responses only; the collection's read-a-compliance-declaration request, and validation and authentication errors, are not covered. Every request is a GET, so the whole suite is read-only and safe against shared dev/test data. It is the `waste-obligations` project in `playwright.api.config.js`.
+
+```bash
+npm run test:api:waste-obligations:local   # against http://localhost:8080
+npm run test:api:waste-obligations         # against ENVIRONMENT (default: dev)
+```
+
+| Variable                              | Purpose                                                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `wasteObligationsBaseURL`             | The service URL, set in each `.env` file (`local` → `http://localhost:8080`, `dev` / `test` → the CDP ephemeral-protected URL).                                                |
+| `WASTE_OBLIGATIONS_API_CLIENT_SECRET` | Basic auth password for the `WastePackagingRegulatorsFrontend` client, as in the Postman collection. Needed for deployed environments; locally the `Developer` client is used. |
+| `WASTE_OBLIGATIONS_API_CLIENT_ID`     | Overrides the Basic auth client ID.                                                                                                                                            |
+| `CDP_API_KEY`                         | The CDP gateway's `x-api-key`, needed for deployed environments.                                                                                                               |
+| `WASTE_OBLIGATIONS_OBLIGATION_YEAR`   | Obligation year the tests query. Default `2026`.                                                                                                                               |
+| `WASTE_OBLIGATIONS_DOWNSTREAM`        | Set to `true` to run the tests that need waste-organisations and the PRN common backend when `ENVIRONMENT` is `local` or `github`.                                             |
+
+The tests never use fixed IDs: every organisation they read comes from one of the searches, and a test skips when the search finds nothing it needs.
+
+Reading an organisation's obligations calls waste-organisations and the PRN common backend. Locally those point at the service's compose WireMock, which has no stubs, so those tests skip there. To run the service locally, start `mongodb` and `wiremock` from the `waste-obligations` repo's `compose.yml`, then run `dotnet run --project ./src/Api --launch-profile Api`.
+
 ## Cross-browser testing
 
 Browser projects are defined in `playwright.config.js`, mirroring `waste-obligations-journey-tests`. They all share the session saved by the auth `setup` project.
@@ -264,28 +271,33 @@ Traces and videos for each test are in `test-results/`. Open a trace with `npx p
 
 ## Running on GitHub
 
-GitHub Actions can't reach the CDP environments, so `.github/workflows/journey-tests.yml` builds `waste-packaging-regulators-fe` from source and runs it with docker compose (`compose.yml`) in mock mode (`MOCK_API`, `MOCK_AUTH`). It runs when triggered manually (**Run workflow**) or from another workflow. The `waste-packaging-regulators-fe` pull-request workflow calls it with `@main`, so changes here take effect on PR builds once merged.
+GitHub Actions can't reach the CDP environments, so `.github/workflows/journey-tests.yml` builds `waste-packaging-regulators-fe` from source and runs it with docker compose (`compose.yml`) in mock mode (`MOCK_API`, `MOCK_AUTH`). It also builds and runs `waste-regulator-case-management` for the case management API tests. It runs when triggered manually (**Run workflow**) or from another workflow. The `waste-packaging-regulators-fe` pull-request workflow calls it with `@main`, so changes here take effect on PR builds once merged.
 
 Inputs:
 
-| Input     | Default        | Description                                                                              |
-| --------- | -------------- | ---------------------------------------------------------------------------------------- |
-| `fe-ref`  | `main`         | `waste-packaging-regulators-fe` branch, tag or SHA to test                               |
-| `project` | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`) |
+| Input                 | Default        | Description                                                                              |
+| --------------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `fe-ref`              | `main`         | `waste-packaging-regulators-fe` branch, tag or SHA to test                               |
+| `project`             | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`) |
+| `case-management-ref` | `main`         | `waste-regulator-case-management` branch, tag or SHA to run the API tests against        |
 
 Steps:
 
 1. **Journey tests** (`npm run test:github`): functional specs on the selected project.
 2. **Accessibility tests** (`npm run test:github:accessibility`): on the selected project if the accessibility profile allows it, otherwise `chrome-mac`.
 3. **Compatibility tests** (`npm run test:github:cross-browser`): the `@compat`-tagged tests on `chrome-windows` and `edge-windows`, using plain Playwright with the runner's Chrome and Edge. This doesn't use BrowserStack, so the browsers are the Linux builds, not real Windows.
+4. **Case management API tests** (`npm run test:github:api`): every test in `test/api/case-management/`, including the ones that create and change cases. The workflow checks out `waste-regulator-case-management` at `case-management-ref` and starts it with docker compose after the browser tests, so a slow or failing service build doesn't hold them up. `.env.github` sets only `caseManagementBaseURL` (`http://localhost:8085`), so the waste-obligations suite doesn't run.
 
-Each step writes its own Playwright HTML report to `playwright-report/<step>/`. These reports include each test's trace and failure screenshot. After the tests, the workflow combines every step into one Allure report (`npm run report`). The `journey-test-results` artefact contains `playwright-report/` and `allure-report/index.html`; open either `index.html` directly in a browser.
+Each step writes its own Playwright HTML report to `playwright-report/<step>/` (`playwright-report/api/` for the API tests). These reports include each test's trace and failure screenshot. After the tests, the workflow combines every step into one Allure report (`npm run report`). The `journey-test-results` artefact contains `playwright-report/` and `allure-report/index.html`; open either `index.html` directly in a browser.
 
 To try it locally:
 
 ```bash
 docker compose up --build --wait waste-packaging-regulators-fe   # needs ./waste-packaging-regulators-fe checked out
 npm run test:github
+
+CASE_MANAGEMENT_PATH=../waste-regulator-case-management docker compose up --build --wait waste-regulator-case-management
+npm run test:github:api
 ```
 
 ## Security testing (OWASP ZAP)
@@ -356,6 +368,7 @@ The image installs `chromium`, `chrome`, `msedge` and OWASP ZAP. `entrypoint.sh`
 | `accessibility` | `npm test` (`chrome-mac` and `edge-windows`)         |
 | `security`      | auth setup un-proxied, then `chrome-mac` through ZAP |
 | `compatibility` | `npm run test:compatibility` on BrowserStack         |
+| `api`           | `npm run test:api` through the egress proxy          |
 
 Results are published to S3 (`bin/publish-tests.sh`) and shown in the Portal. The container exits non-zero if tests fail, ZAP finds High/Medium alerts, or a `FAILED` marker file exists.
 

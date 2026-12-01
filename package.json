@@ -29,6 +29,7 @@
     "test:github:cross-browser": "cross-env ENVIRONMENT=github MOCK_AUTH=true MOCK_DATA=true PROFILE=compatibility playwright test",
     "test:github:accessibility": "cross-env ENVIRONMENT=github MOCK_AUTH=true MOCK_DATA=true PROFILE=accessibility playwright test",
     "test:github": "cross-env ENVIRONMENT=github MOCK_AUTH=true MOCK_DATA=true playwright test",
+    "test:github:api": "cross-env ENVIRONMENT=github playwright test --config=playwright.api.config.js",
     "test:debug": "playwright test --config=playwright.local.config.js --debug",
     "test:api": "playwright test --config=playwright.api.config.js",
     "test:api:local": "cross-env ENVIRONMENT=local playwright test --config=playwright.api.config.js",

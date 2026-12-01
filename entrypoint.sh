@@ -250,6 +250,13 @@ if [ "${PROFILE:-e2e}" = "security" ]; then
   zap_alert_exit=$?
   cat $ZAP_LOG
   stop_zap
+elif [ "${PROFILE:-e2e}" = "api" ]; then
+  # API tests call the backend services directly, with no browser or B2C
+  # sign-in, from playwright.api.config.js. That config sends its requests
+  # through the egress proxy in HTTPS_PROXY / HTTP_PROXY. Only read-only tests
+  # run against dev/test: the ones that create or change data skip there.
+  npm run test:api
+  test_exit_code=$?
 elif [ "${PROFILE:-e2e}" = "compatibility" ]; then
   # browserstack-node-sdk has to wrap the playwright command itself (it patches
   # browser launch to connect out to BrowserStack's cloud) — plain `npm test`
