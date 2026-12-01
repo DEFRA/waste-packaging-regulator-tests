@@ -128,6 +128,8 @@ test.describe('Assign and unassign case', () => {
       expect(unassigned.assignedToName).toBeNull()
       expect(unassigned.timeline[0]).toMatchObject({
         action: 'unassigned',
+        performedById: caseworker.id,
+        performedByName: caseworker.name,
         details: {
           previousAssigneeId: caseworker.id,
           previousAssigneeName: caseworker.name
@@ -149,6 +151,22 @@ test.describe('Assign and unassign case', () => {
       const response = await api.unassignCase('01JZZZZZZZZZZZZZZZZZZZZZZZ')
 
       expect(response.status()).toBe(404)
+    })
+
+    test('rejects an actorName over 256 characters with 400', async ({
+      api
+    }) => {
+      const created = await api.createCase()
+      await api.assignCase(created.id, assignToCaseworker)
+
+      const response = await api.unassignCase(created.id, {
+        body: { actorName: 'a'.repeat(257) }
+      })
+
+      expect(response.status()).toBe(400)
+      expect((await response.json()).detail).toBe(
+        'Actor name must be 256 characters or fewer.'
+      )
     })
 
     test('refuses a concluded case with 409', async ({ api }) => {

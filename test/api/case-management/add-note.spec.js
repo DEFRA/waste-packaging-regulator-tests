@@ -29,6 +29,21 @@ test.describe('Add note (POST /cases/{id}/notes)', () => {
     })
   })
 
+  test('records no name when actorName is blank', async ({ api }) => {
+    const created = await api.createCase()
+
+    const response = await api.addNote(created.id, {
+      text: 'Test note.',
+      actorName: ' '
+    })
+
+    expect(response.status()).toBe(200)
+    expect((await response.json()).timeline[0]).toMatchObject({
+      performedById: caseworker.id,
+      performedByName: null
+    })
+  })
+
   test('trims leading and trailing whitespace', async ({ api }) => {
     const created = await api.createCase()
 

@@ -4,12 +4,21 @@ import {
   isAccessibility,
   isSecurity,
   isCompatibility,
+  isApi,
   profile
 } from './utils/profile.js'
 import { authFilePath } from './utils/auth-file.js'
 
 const env = process.env.ENVIRONMENT || 'dev'
 dotenv.config({ path: `.env.${env}` })
+
+// The api profile has its own config; without this guard a plain `npm test`
+// with PROFILE=api would quietly run the whole browser matrix instead.
+if (isApi) {
+  throw new Error(
+    'PROFILE=api runs the API tests from playwright.api.config.js: use npm run test:api.'
+  )
+}
 
 function resolveProxy() {
   if (process.env.HTTP_PROXY) return { server: process.env.HTTP_PROXY }

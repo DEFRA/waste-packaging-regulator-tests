@@ -36,12 +36,14 @@ const SECURITY_CARD = {
 const cardsByProfile = {
   functional: [ALLURE_CARD],
   accessibility: [ACCESSIBILITY_CARD, ALLURE_CARD],
-  security: [SECURITY_CARD, ALLURE_CARD]
+  security: [SECURITY_CARD, ALLURE_CARD],
+  api: [ALLURE_CARD]
 }
 
 const cards = cardsByProfile[profile] || cardsByProfile.functional
 
-const profileLabel = profile.charAt(0).toUpperCase() + profile.slice(1)
+const profileLabel =
+  profile === 'api' ? 'API' : profile.charAt(0).toUpperCase() + profile.slice(1)
 
 const cardMarkup = cards
   .map(

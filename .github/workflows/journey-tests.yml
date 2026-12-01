@@ -17,6 +17,10 @@ on:
         description: 'Playwright browser project to run (chrome-mac, chrome-windows, edge-windows)'
         required: false
         default: edge-windows
+      case-management-ref:
+        description: 'waste-regulator-case-management branch/tag/SHA to build and run the API tests against'
+        required: false
+        default: main
   workflow_call:
     inputs:
       fe-ref:
@@ -29,6 +33,11 @@ on:
         required: false
         type: string
         default: edge-windows
+      case-management-ref:
+        description: 'waste-regulator-case-management branch/tag/SHA to build and run the API tests against'
+        required: false
+        type: string
+        default: main
 
 jobs:
   build:
@@ -56,6 +65,17 @@ jobs:
           ref: ${{ inputs.fe-ref }}
           path: waste-packaging-regulators-fe
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Built by docker compose for the case management API tests below.
+      # compose.yml defaults to cloning it over SSH, which needs a key the
+      # runner doesn't have, so it's checked out here and CASE_MANAGEMENT_PATH
+      # points compose at this folder.
+      - name: Checkout waste-regulator-case-management
+        uses: actions/checkout@v5
+        with:
+          repository: DEFRA/waste-regulator-case-management
+          ref: ${{ inputs.case-management-ref || 'main' }}
+          path: waste-regulator-case-management
 
       - uses: actions/setup-node@v5
         with:
@@ -124,6 +144,26 @@ jobs:
           NATION_ID: EN
           PLAYWRIGHT_HTML_REPORT: playwright-report/compatibility
         run: npm run test:github:cross-browser -- --output=test-results/compatibility
+        shell: bash
+
+      # Started after the browser tests so a slow or failing .NET build never
+      # holds them up. It needs its own MongoDB replica set
+      # (case-management-mongodb), which compose starts with it.
+      - name: Start case management API (docker compose)
+        if: always()
+        run: docker compose up --build --wait --wait-timeout 600 waste-regulator-case-management
+        shell: bash
+        env:
+          CASE_MANAGEMENT_PATH: ./waste-regulator-case-management
+
+      # The service runs in Development, so requests need no caller API keys,
+      # and ENVIRONMENT=github lets the tests that create and change cases run.
+      # .env.github sets only caseManagementBaseURL, so only that suite runs.
+      # Its HTML report goes to playwright-report/api (playwright.api.config.js);
+      # allure-results/ is shared so the Allure report includes it.
+      - name: Run case management API tests
+        if: always()
+        run: npm run test:github:api -- --output=test-results/api
         shell: bash
 
       - name: Stop docker compose
