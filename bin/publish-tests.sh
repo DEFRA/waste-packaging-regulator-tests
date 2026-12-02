@@ -52,6 +52,14 @@ case "$PROFILE_VAL" in
       if [ -f "$ZAP_LOG" ]; then
          aws s3 cp --quiet "$ZAP_LOG" "$RESULTS_OUTPUT_S3_PATH/security-report/zap-daemon.log"
       fi
+      # Active scan (ZAP_ACTIVE=1): its alerts are in zap-report.html with the
+      # passive ones; these files say whether it ran, and how far it got.
+      for marker in active-scan-summary.json ACTIVE_SCAN_FAILED SCAN_INCOMPLETE; do
+         if [ -f "$PWD/zap-report/$marker" ]; then
+            aws s3 cp --quiet "$PWD/zap-report/$marker" "$RESULTS_OUTPUT_S3_PATH/security-report/$marker"
+            echo "Published security-report/$marker"
+         fi
+      done
       ;;
 esac
 

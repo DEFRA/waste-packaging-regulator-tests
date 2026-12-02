@@ -256,7 +256,7 @@ Settings are loaded from `.env.<ENVIRONMENT>` (default `.env.dev`). Values alrea
 | `MOCK_AUTH`                             | `true` when the frontend runs with mock auth; must match the frontend               |
 | `MOCK_DATA`                             | `true` when the frontend serves mock API data; some specs adjust their expectations |
 | `BROWSERSTACK_USER`, `BROWSERSTACK_KEY` | BrowserStack Automate credentials (compatibility profile)                           |
-| `ZAP_ACTIVE`                            | `1` to also run a ZAP active scan in the CDP container (security profile)           |
+| `ZAP_ACTIVE`                            | `1`/`true` to also run a ZAP active scan in the CDP container (security profile)    |
 
 ## Reporting
 
@@ -325,7 +325,7 @@ When the container runs with `PROFILE=security`, `entrypoint.sh` manages ZAP its
 - Excludes the B2C login hosts and the B2C styling storage account from the proxy
 - Configures a scan scope covering `dashboardBaseURL`
 - Runs the auth `setup` project **outside** the proxy, so credentials never pass through ZAP, then runs `chrome-mac` through it
-- Optionally runs an active scan of `dashboardBaseURL` when `ZAP_ACTIVE=1` (passive only otherwise)
+- Optionally runs an active scan of `dashboardBaseURL` when `ZAP_ACTIVE=1` (or `true`), after the journey and before the report is fetched and published. Its alerts are in `zap-report.html` with the passive ones, and `security-report/active-scan-summary.json` records the requests sent and alerts raised. If the scan can't start, the run fails with exit `5` and `ACTIVE_SCAN_FAILED` gives ZAP's reason; a scan stopped at the 30-minute cap leaves `SCAN_INCOMPLETE`. Without `ZAP_ACTIVE` the log says `passive scan only`.
 - Fails the run (exit code `4`) on any **High** or **Medium** alert
 - Saves the report to `zap-report/zap-report.html` and shuts ZAP down
 
