@@ -42,6 +42,7 @@
     "test:local:security": "cross-env PROFILE=security playwright test --config=playwright.local.config.js --headed",
     "test:local:compatibility": "cross-env ENVIRONMENT=local PROFILE=compatibility browserstack-node-sdk playwright test --config=playwright.compatibility.config.js",
     "install:browsers": "playwright install --with-deps chromium",
+    "sns:publish": "node bin/publish-sns.js",
     "report": "allure generate allure-results --single-file --clean -o allure-report",
     "report:publish": "npm run report; ./bin/publish-tests.sh",
     "format": "prettier --write \"test/**/*.js\" \"**/*.{js,md,json,config.js}\"",
@@ -53,8 +54,10 @@
     "setup:husky": "node -e \"try { (await import('husky')).default() } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e }\" --input-type module"
   },
   "dependencies": {
+    "@aws-sdk/client-sns": "3.1177.0",
     "@axe-core/playwright": "4.11.3",
     "@playwright/test": "1.59.1",
+    "@smithy/node-http-handler": "4.14.2",
     "allure-commandline": "2.34.1",
     "allure-playwright": "3.3.2",
     "browserstack-local": "1.5.13",
@@ -62,6 +65,7 @@
     "dotenv": "17.4.2",
     "exceljs": "4.4.0",
     "global-agent": "3.0.0",
+    "https-proxy-agent": "9.1.0",
     "undici": "8.9.0"
   },
   "devDependencies": {

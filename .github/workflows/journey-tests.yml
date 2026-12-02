@@ -21,6 +21,10 @@ on:
         description: 'waste-regulator-case-management branch/tag/SHA to build and run the API tests against'
         required: false
         default: main
+      case-intake-ref:
+        description: 'waste-case-intake-processor branch/tag/SHA to build for the case intake test'
+        required: false
+        default: main
   workflow_call:
     inputs:
       fe-ref:
@@ -35,6 +39,11 @@ on:
         default: edge-windows
       case-management-ref:
         description: 'waste-regulator-case-management branch/tag/SHA to build and run the API tests against'
+        required: false
+        type: string
+        default: main
+      case-intake-ref:
+        description: 'waste-case-intake-processor branch/tag/SHA to build for the case intake test'
         required: false
         type: string
         default: main
@@ -76,6 +85,15 @@ jobs:
           repository: DEFRA/waste-regulator-case-management
           ref: ${{ inputs.case-management-ref || 'main' }}
           path: waste-regulator-case-management
+
+      # Same reason as above: compose.yml defaults to SSH, so CASE_INTAKE_PATH
+      # points compose at this checkout instead.
+      - name: Checkout waste-case-intake-processor
+        uses: actions/checkout@v5
+        with:
+          repository: DEFRA/waste-case-intake-processor
+          ref: ${{ inputs.case-intake-ref || 'main' }}
+          path: waste-case-intake-processor
 
       - uses: actions/setup-node@v5
         with:
@@ -148,13 +166,16 @@ jobs:
 
       # Started after the browser tests so a slow or failing .NET build never
       # holds them up. It needs its own MongoDB replica set
-      # (case-management-mongodb), which compose starts with it.
-      - name: Start case management API (docker compose)
+      # (case-management-mongodb), which compose starts with it. The case
+      # intake processor (with localstack and its Waste Obligations stub) is
+      # started too, for case-intake.spec.js.
+      - name: Start case management API and case intake (docker compose)
         if: always()
-        run: docker compose up --build --wait --wait-timeout 600 waste-regulator-case-management
+        run: docker compose up --build --wait --wait-timeout 600 waste-regulator-case-management waste-case-intake-processor
         shell: bash
         env:
           CASE_MANAGEMENT_PATH: ./waste-regulator-case-management
+          CASE_INTAKE_PATH: ./waste-case-intake-processor
 
       # The service runs in Development, so requests need no caller API keys,
       # and ENVIRONMENT=github lets the tests that create and change cases run.

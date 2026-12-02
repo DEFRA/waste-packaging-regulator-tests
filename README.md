@@ -196,6 +196,52 @@ The tests never use fixed IDs: every organisation they read comes from one of th
 
 Reading an organisation's obligations calls waste-organisations and the PRN common backend. Locally those point at the service's compose WireMock, which has no stubs, so those tests skip there. To run the service locally, start `mongodb` and `wiremock` from the `waste-obligations` repo's `compose.yml`, then run `dotnet run --project ./src/Api --launch-profile Api`.
 
+## Publishing events to SNS (case intake)
+
+`waste-case-intake-processor` creates CSoC cases from Waste Obligations analytics events. Its queue, `waste_case_intake_csoc_analytics_events_queue`, is subscribed to the SNS topic `waste_obligations_analytics_events` with raw message delivery. To trigger intake without going through Waste Obligations, publish the event yourself:
+
+```bash
+# A submission.created event for one declaration
+npm run sns:publish -- --submission-created --org <organisation-uuid> --declaration <declaration-id>
+
+# Any JSON message, to any topic
+npm run sns:publish -- --file message.json --topic <topic-arn>
+```
+
+In code, `utils/sns.js` has `publishJson({ topicArn, message, attributes })`, which returns the MessageId. `utils/intake-events.js` has `submissionCreatedEvent()`, which builds the event the processor accepts, and `publishSubmissionCreated()`, which publishes it.
+
+| Variable                            | Purpose                                                                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENVIRONMENT`                       | Which `.env` file the script reads. Default `local`.                                                                                                    |
+| `snsEndpoint`                       | `local` / `github` → localstack (`http://localhost:4566`). Blank for `dev` / `test`, so the SDK uses real AWS with the CDP task role and `HTTPS_PROXY`. |
+| `wasteObligationsAnalyticsTopicArn` | The default topic. Set for `local` / `github`; for `dev` / `test`, set it to the topic's ARN from CDP.                                                  |
+
+Locally, `docker compose up -d --wait localstack` creates the topic and the queue (`docker/scripts/localstack/20-setup-intake.sh`).
+
+### Case intake end to end
+
+`test/api/case-management/case-intake.spec.js` publishes a `submission.created` event, waits for `waste-case-intake-processor` to create the case, and checks it: type, state, `sourceSystemId`, organisation, nation, producer type, completion event, `displayData` and the `case-created` timeline entry. Like the other tests that create cases, it runs only locally and on GitHub. It is part of `npm run test:api:case-management:local`. Start the processor first:
+
+```bash
+docker compose up -d --build --wait waste-case-intake-processor
+```
+
+That starts localstack, case management and its MongoDB, and `case-intake-wiremock`, which stands in for Waste Obligations. Its stub, `docker/wiremock/case-intake/mappings/`, returns a Submitted declaration for any organisation and declaration ID. Like case management, the processor is built from GitHub over SSH; set `CASE_INTAKE_PATH` to build a local checkout, another branch or the HTTPS URL.
+
+The processor sends its credentials only over HTTPS or to localhost. So the processor and the stub share case management's network: case management is `http://localhost:8085`, the stub is `http://localhost:8087`, and the processor listens on `8086`.
+
+While the processor runs, it takes every message off the queue. To read a published message yourself, stop it first (`docker compose stop waste-case-intake-processor`), then:
+
+```bash
+docker compose exec localstack awslocal --region eu-west-2 sqs receive-message \
+  --queue-url http://localhost:4566/000000000000/waste_case_intake_csoc_analytics_events_queue
+```
+
+Note the following:
+
+- **CDP permissions:** to publish from the CDP test container, the test suite's IAM role needs `sns:Publish` on the topic. That is set up on the CDP platform, not in this repo.
+- **Case creation:** the processor creates a case only if Waste Obligations has a **Submitted** declaration with that organisation and declaration ID. For an event with a made-up ID, the processor takes the message off the queue but creates no case.
+
 ## Cross-browser testing
 
 Browser projects are defined in `playwright.config.js`, mirroring `waste-obligations-journey-tests`. They all share the session saved by the auth `setup` project.
@@ -280,13 +326,14 @@ Inputs:
 | `fe-ref`              | `main`         | `waste-packaging-regulators-fe` branch, tag or SHA to test                               |
 | `project`             | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`) |
 | `case-management-ref` | `main`         | `waste-regulator-case-management` branch, tag or SHA to run the API tests against        |
+| `case-intake-ref`     | `main`         | `waste-case-intake-processor` branch, tag or SHA for the case intake test                |
 
 Steps:
 
 1. **Journey tests** (`npm run test:github`): functional specs on the selected project.
 2. **Accessibility tests** (`npm run test:github:accessibility`): on the selected project if the accessibility profile allows it, otherwise `chrome-mac`.
 3. **Compatibility tests** (`npm run test:github:cross-browser`): the `@compat`-tagged tests on `chrome-windows` and `edge-windows`, using plain Playwright with the runner's Chrome and Edge. This doesn't use BrowserStack, so the browsers are the Linux builds, not real Windows.
-4. **Case management API tests** (`npm run test:github:api`): every test in `test/api/case-management/`, including the ones that create and change cases. The workflow checks out `waste-regulator-case-management` at `case-management-ref` and starts it with docker compose after the browser tests, so a slow or failing service build doesn't hold them up. `.env.github` sets only `caseManagementBaseURL` (`http://localhost:8085`), so the waste-obligations suite doesn't run.
+4. **Case management API tests** (`npm run test:github:api`): every test in `test/api/case-management/`, including the ones that create and change cases. The workflow checks out `waste-regulator-case-management` at `case-management-ref` and starts it with docker compose after the browser tests, so a slow or failing service build doesn't hold them up. It does the same for `waste-case-intake-processor` at `case-intake-ref`, for `case-intake.spec.js`. `.env.github` sets only `caseManagementBaseURL` (`http://localhost:8085`), so the waste-obligations suite doesn't run.
 
 Each step writes its own Playwright HTML report to `playwright-report/<step>/` (`playwright-report/api/` for the API tests). These reports include each test's trace and failure screenshot. After the tests, the workflow combines every step into one Allure report (`npm run report`). The `journey-test-results` artefact contains `playwright-report/` and `allure-report/index.html`; open either `index.html` directly in a browser.
 

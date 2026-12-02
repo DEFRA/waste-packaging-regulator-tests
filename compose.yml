@@ -40,6 +40,9 @@ services:
 ################################################################################
   localstack:
     image: localstack/localstack:3.2.0
+    # Published so `npm run sns:publish` (ENVIRONMENT=local) can reach it.
+    ports:
+      - 4566:4566
     environment:
       - LOCALSTACK_HOST=127.0.0.1
       - SERVICES=s3,sqs,sns,dynamodb
@@ -130,6 +133,74 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8085/health"]
+      interval: 3s
+      start_period: 10s
+      retries: 20
+
+################################################################################
+# Case intake: waste-case-intake-processor reads Waste Obligations analytics
+# events from its SQS queue (created in localstack by
+# docker/scripts/localstack/20-setup-intake.sh), reads the declaration from
+# Waste Obligations, and creates the case in waste-regulator-case-management.
+# Built from GitHub over SSH like case management; set CASE_INTAKE_PATH to a
+# local checkout, another branch, or the HTTPS URL to build something else.
+#
+# The processor only sends its credentials over HTTPS, or plain HTTP to
+# localhost. So it and the Waste Obligations stub share case management's
+# network namespace: case management is http://localhost:8085 and the stub is
+# http://localhost:8087, with no certificates needed. The processor listens on
+# 8086 so it doesn't clash with case management.
+################################################################################
+  case-intake-wiremock:
+    image: wiremock/wiremock:3.13.2-3
+    network_mode: service:waste-regulator-case-management
+    command: ['--port', '8087', '--global-response-templating', '--disable-banner']
+    volumes:
+      - ./docker/wiremock/case-intake/mappings:/home/wiremock/mappings:ro
+    # The image's own healthcheck probes 8080; this one listens on 8087.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8087/__admin/health"]
+      interval: 3s
+      start_period: 5s
+      retries: 20
+    depends_on:
+      waste-regulator-case-management:
+        condition: service_healthy
+
+  waste-case-intake-processor:
+    build:
+      context: ${CASE_INTAKE_PATH:-git@github.com:DEFRA/waste-case-intake-processor.git#main}
+      dockerfile: Dockerfile
+    network_mode: service:waste-regulator-case-management
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8086
+      Mongo__DatabaseUri: mongodb://case-management-mongodb:27017/?replicaSet=rs0&directConnection=true
+      Mongo__DatabaseName: waste-case-intake-processor
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS__ServiceURL: http://localstack:4566
+      AWS__Region: eu-west-2
+      AWS_REGION: eu-west-2
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      IntakeEventConsumer__ProcessingEnabled: 'true'
+      IntakeEventConsumer__QueueUrl: http://localstack:4566/000000000000/waste_case_intake_csoc_analytics_events_queue
+      IntakeEventConsumer__WaitTimeSeconds: '1'
+      IntakeEventConsumer__PollIntervalSeconds: '1'
+      WasteObligations__BaseAddress: http://localhost:8087/
+      WasteObligations__ClientId: wiremock-reader
+      WasteObligations__ClientSecret: local-dev-secret
+      CaseManagement__BaseUrl: http://localhost:8085/
+      CaseManagement__ClientId: case-intake-processor
+    depends_on:
+      waste-regulator-case-management:
+        condition: service_healthy
+      case-intake-wiremock:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/health"]
       interval: 3s
       start_period: 10s
       retries: 20
