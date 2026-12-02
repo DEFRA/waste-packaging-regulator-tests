@@ -107,37 +107,70 @@ echo "profile: ${PROFILE:-functional}"
 
   run_active_scan() {
     echo "ZAP_ACTIVE=1 — triggering active scan (in-scope only)"
-    for base in "$dashboardBaseURL"; do
-      [ -z "$base" ] && continue
-      resp=$(curl -sf --get \
-        --data-urlencode "url=${base}" \
-        --data-urlencode "inScopeOnly=true" \
-        "${ZAP_BASE}/JSON/ascan/action/scan/")
-      scan_id=$(printf '%s' "$resp" | jq -r '.scan // empty')
-      if [ -z "$scan_id" ]; then
-        echo "ERROR: ZAP active scan failed to start for ${base}: ${resp:-<no response>}" >&2
-        : > zap-report/SCAN_INCOMPLETE
-        continue
+    # Rule 40026 (Cross Site Scripting, DOM based) drives a real browser through
+    # ZAP's Selenium add-on, Firefox by default. The image has no Firefox or
+    # geckodriver, so the rule fails with a WebDriverException ("Driver info:
+    # driver.version: unknown") and finds nothing. Turn it off so the rest of
+    # the scan runs cleanly; the reflected and stored XSS rules still run.
+    resp=$(curl -sf --get --data-urlencode "ids=40026" \
+      "${ZAP_BASE}/JSON/ascan/action/disableScanners/")
+    if ! zap_ok "$resp"; then
+      echo "WARNING: could not disable ZAP rule 40026 (DOM XSS): ${resp:-<no response>}" >&2
+    fi
+    if [ -z "${dashboardBaseURL:-}" ]; then
+      echo "ERROR: ZAP_ACTIVE is set but dashboardBaseURL is empty; nothing to scan" >&2
+      printf 'dashboardBaseURL not set\n' > zap-report/ACTIVE_SCAN_FAILED
+      return 1
+    fi
+    base="$dashboardBaseURL"
+    # No -f here: ZAP answers a bad request with HTTP 400 and a JSON body that
+    # says why (e.g. url_not_found when the journey never reached the host).
+    # -f would throw that body away and leave only "<no response>".
+    resp=$(curl -s --get \
+      --data-urlencode "url=${base}" \
+      --data-urlencode "recurse=true" \
+      --data-urlencode "inScopeOnly=true" \
+      "${ZAP_BASE}/JSON/ascan/action/scan/")
+    scan_id=$(printf '%s' "$resp" | jq -r '.scan // empty' 2>/dev/null)
+    if [ -z "$scan_id" ]; then
+      echo "ERROR: ZAP active scan failed to start for ${base}: ${resp:-<no response>}" >&2
+      printf 'active scan failed to start for %s: %s\n' "$base" "${resp:-<no response>}" \
+        > zap-report/ACTIVE_SCAN_FAILED
+      return 1
+    fi
+    echo "ZAP active scan started for ${base} (scanId=${scan_id})"
+
+    # 30-minute cap stays well clear of the CDP container timeout. Progress is
+    # logged every minute so the run log shows the scan actually running.
+    i=0
+    status=""
+    while [ $i -lt 360 ]; do
+      status=$(curl -s "${ZAP_BASE}/JSON/ascan/view/status/?scanId=${scan_id}" \
+        | jq -r '.status // empty' 2>/dev/null)
+      [ "$status" = "100" ] && break
+      if [ $((i % 12)) -eq 0 ]; then
+        echo "ZAP active scan progress: ${status:-?}% ($((i * 5))s elapsed)"
       fi
-      # 30-minute cap per host stays well clear of the CDP container timeout.
-      i=0
-      status=""
-      while [ $i -lt 360 ]; do
-        status=$(curl -sf "${ZAP_BASE}/JSON/ascan/view/status/?scanId=${scan_id}" \
-          | jq -r '.status // empty')
-        if [ "$status" = "100" ]; then
-          echo "ZAP active scan complete for ${base}"
-          break
-        fi
-        sleep 5
-        i=$((i + 1))
-      done
-      if [ "$status" != "100" ]; then
-        echo "WARNING: ZAP active scan for ${base} exceeded 30-minute cap (scanId=${scan_id})" >&2
-        curl -sf "${ZAP_BASE}/JSON/ascan/action/stop/?scanId=${scan_id}" >/dev/null || true
-        : > zap-report/SCAN_INCOMPLETE
-      fi
+      sleep 5
+      i=$((i + 1))
     done
+
+    alerts=$(curl -s "${ZAP_BASE}/JSON/ascan/view/alertsIds/?scanId=${scan_id}" \
+      | jq -r '.alertsIds | length' 2>/dev/null)
+    requests=$(curl -s "${ZAP_BASE}/JSON/ascan/view/messagesIds/?scanId=${scan_id}" \
+      | jq -r '.messagesIds | length' 2>/dev/null)
+    jq -n --arg url "$base" --arg scanId "$scan_id" --arg status "${status:-unknown}" \
+      --arg alerts "${alerts:-unknown}" --arg requests "${requests:-unknown}" \
+      '{url: $url, scanId: $scanId, status: $status, alertsRaised: $alerts, requestsSent: $requests}' \
+      > zap-report/active-scan-summary.json
+
+    if [ "$status" != "100" ]; then
+      echo "WARNING: ZAP active scan for ${base} exceeded 30-minute cap at ${status:-?}% (scanId=${scan_id})" >&2
+      curl -s "${ZAP_BASE}/JSON/ascan/action/stop/?scanId=${scan_id}" >/dev/null || true
+      : > zap-report/SCAN_INCOMPLETE
+    fi
+    echo "ZAP active scan finished for ${base}: ${requests:-?} requests sent, ${alerts:-?} alerts raised (included in zap-report.html)"
+    return 0
   }
 
   # Block until ZAP's passive scanner has finished processing the proxy traffic
@@ -243,9 +276,17 @@ if [ "${PROFILE:-e2e}" = "security" ]; then
 
   unset HTTP_PROXY
   unset SKIP_AUTH_SETUP
-  if [ "${ZAP_ACTIVE:-0}" = "1" ]; then
-    run_active_scan
-  fi
+  # Accepts 1 / true / yes, so ZAP_ACTIVE=true in the Portal isn't silently
+  # treated as "off".
+  case "$(printf '%s' "${ZAP_ACTIVE:-0}" | tr '[:upper:]' '[:lower:]')" in
+    1|true|yes)
+      run_active_scan
+      active_scan_exit=$?
+      ;;
+    *)
+      echo "ZAP_ACTIVE not set (got '${ZAP_ACTIVE:-}'): passive scan only"
+      ;;
+  esac
   check_zap_alerts
   zap_alert_exit=$?
   cat $ZAP_LOG
@@ -308,6 +349,13 @@ fi
 if [ "${zap_alert_exit:-0}" -ne 0 ]; then
   echo "security scan failed (Medium or higher alerts present)" >&2
   exit 4
+fi
+
+# An active scan that was asked for but never ran fails the run, rather than
+# passing on the passive results alone.
+if [ "${active_scan_exit:-0}" -ne 0 ]; then
+  echo "ZAP active scan did not run — see zap-report/ACTIVE_SCAN_FAILED" >&2
+  exit 5
 fi
 
 # Allow an explicit FAILED marker to override (matches CDP template convention).
