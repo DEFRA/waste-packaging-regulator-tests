@@ -62,7 +62,7 @@
     "dotenv": "17.4.2",
     "exceljs": "4.4.0",
     "global-agent": "3.0.0",
-    "undici": "8.9.0"
+    "undici": "8.12.2"
   },
   "devDependencies": {
     "cross-env": "10.1.0",
