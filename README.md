@@ -154,7 +154,7 @@ Concluding a case doesn't call the source system back: the service publishes the
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `caseManagementBaseURL`                                    | The service URL, set in each `.env` file (`local` → `http://localhost:8085`, `dev` → the CDP ephemeral-protected URL, blank in `test`).          |
 | `CDP_API_KEY`                                              | The CDP gateway's `x-api-key`. Needed for deployed environments only.                                                                            |
-| `AUTH_API_KEY__MANAGEMENT_FE`, `AUTH_API_KEY__CASE_INTAKE` | Each caller's API key, sent in `x-cdp-auth-key` when set. Needed for deployed environments only; the same values as the Bruno `dev` environment. |
+| `AUTH_SHARED_SECRET__MANAGEMENT_FE`, `AUTH_SHARED_SECRET__CASE_INTAKE` | Each caller's API key, sent in `x-cdp-auth-key` when set. Needed for deployed environments only; the same values as the Bruno `dev` environment. |
 
 Tests that create or change cases only run when `ENVIRONMENT` is `local` or `github`. Against dev or test, only the read-only tests run (health, OpenAPI, list, get, and auth refusals).
 

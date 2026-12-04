@@ -88,17 +88,22 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
 
   test.describe('when the completion event cannot be rendered', () => {
     // CSoC's completion event has {{actor.email}} and {{actor.name}}
-    // placeholders, filled from the request's actorEmail and actorName.
-    for (const field of ['actorEmail', 'actorName']) {
+    // placeholders, filled from the request's actorEmail and actorName. A
+    // blank value counts as missing.
+    const cases = ['actorEmail', 'actorName'].flatMap((field) => [
+      { field, value: undefined, label: `without ${field}` },
+      { field, value: '   ', label: `with a blank ${field}` }
+    ])
+    for (const { field, value, label } of cases) {
       const placeholder = field === 'actorEmail' ? 'actor.email' : 'actor.name'
 
-      test(`refuses an action without ${field} with 400 and leaves the case open`, async ({
+      test(`refuses an action ${label} with 400 and leaves the case open`, async ({
         api
       }) => {
         const created = await api.createCase()
 
         const response = await api.applyAction(created.id, 'accept', {
-          [field]: undefined
+          [field]: value
         })
 
         expect(response.status()).toBe(400)
@@ -158,6 +163,34 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
         caseworker.name
       )
     })
+
+    // The actor's name used to travel in a header, which mangled characters
+    // outside Latin-1. In the body it arrives intact.
+    test('keeps a name outside Latin-1 intact', async ({ api }) => {
+      const created = await api.createCase()
+
+      const response = await api.applyAction(created.id, 'accept', {
+        actorName: '  Gwŷn Jones  ',
+        actorEmail: '  gwyn@example.com  '
+      })
+
+      expect(response.status()).toBe(200)
+      expect((await response.json()).timeline[0].performedByName).toBe(
+        'Gwŷn Jones'
+      )
+    })
+  })
+
+  test('refuses a request body over 100 KB with 413', async ({ api }) => {
+    const created = await api.createCase()
+
+    const response = await api.applyAction(created.id, 'cancel', {
+      decision: { reason: 'x'.repeat(101 * 1024) }
+    })
+
+    expect(response.status()).toBe(413)
+    const after = await (await api.getCase(created.id)).json()
+    expect(after.stateId).toBe('SUBMITTED')
   })
 
   test('rejects an action the case type does not declare with 400', async ({

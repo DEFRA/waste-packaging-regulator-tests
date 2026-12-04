@@ -7,7 +7,8 @@ import {
 import {
   CASE_INTAKE_CLIENT_ID,
   CSOC_COMPLETION_EVENT,
-  caseSubmission
+  caseSubmission,
+  randomOrgId
 } from './client.js'
 
 // submit-case.yml
@@ -16,7 +17,6 @@ test.describe('Submit case (POST /cases)', () => {
 
   test('creates a CSoC case in the SUBMITTED state', async ({ api }) => {
     const submission = caseSubmission()
-
     const response = await api.submitCase(submission)
 
     expect(response.status()).toBe(201)
@@ -79,6 +79,58 @@ test.describe('Submit case (POST /cases)', () => {
     const created = await response.json()
     expect(created.displayData).toEqual(displayData)
     expect(created.timeline[0].details.source).toBe('api-tests')
+  })
+
+  test('creates a case with every optional field set', async ({ api }) => {
+    // Required fields from caseSubmission(), plus every optional one, with the
+    // kind of data waste-case-intake-processor sends for a compliance
+    // declaration.
+    // A different organisation each run, named after its id so the case is
+    // easy to find, e.g. 'Packaging Ltd 482913'.
+    const orgId = randomOrgId()
+    const submission = caseSubmission({
+      orgId,
+      producerType: 'DIRECT_PRODUCER',
+      initialState: 'SUBMITTED',
+      createdAt: '2026-03-31T10:15:00Z',
+      source: 'waste-obligations',
+      displayData: {
+        organisationName: { value: `Packaging Ltd ${orgId}`, type: 'string' },
+        percentageMet: { value: '87.5', type: 'number' },
+        dateSubmitted: { value: '2026-03-31T10:15:00Z', type: 'date' }
+      }
+    })
+
+    console.log('Submitting case with sourceSystemId:', submission)
+
+    const response = await api.submitCase(submission)
+
+    expect(response.status()).toBe(201)
+    const created = await response.json()
+    const expected = {
+      caseType: 'CSoC',
+      stateId: 'SUBMITTED',
+      isTerminal: false,
+      sourceSystemId: submission.sourceSystemId,
+      completionEvent: CSOC_COMPLETION_EVENT,
+      nation: submission.nation,
+      orgId: submission.orgId,
+      producerType: 'DIRECT_PRODUCER',
+      submittedAt: '2026-03-31T10:15:00Z',
+      displayData: submission.displayData
+    }
+    expect(created).toMatchObject(expected)
+    expect(created.timeline).toHaveLength(1)
+    expect(created.timeline[0]).toMatchObject({
+      action: 'case-created',
+      stateId: 'SUBMITTED',
+      details: { source: 'waste-obligations' }
+    })
+
+    // And it reads back the same.
+    const read = await api.getCase(created.id)
+    expect(read.status()).toBe(200)
+    expect(await read.json()).toMatchObject(expected)
   })
 
   test('starts a bulk-loaded case in the given initialState', async ({

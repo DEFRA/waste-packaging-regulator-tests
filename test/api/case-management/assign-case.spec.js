@@ -75,6 +75,22 @@ test.describe('Assign and unassign case', () => {
       })
     })
 
+    test('trims the actorName, keeping characters outside Latin-1', async ({
+      api
+    }) => {
+      const created = await api.createCase()
+
+      const response = await api.assignCase(created.id, {
+        ...assignToCaseworker,
+        actorName: '  Gwŷn Jones  '
+      })
+
+      expect(response.status()).toBe(200)
+      expect((await response.json()).timeline[0].performedByName).toBe(
+        'Gwŷn Jones'
+      )
+    })
+
     test('rejects a missing assigneeId with 400', async ({ api }) => {
       const created = await api.createCase()
 
@@ -167,6 +183,35 @@ test.describe('Assign and unassign case', () => {
       expect((await response.json()).detail).toBe(
         'Actor name must be 256 characters or fewer.'
       )
+    })
+
+    test('records no name when actorName is blank', async ({ api }) => {
+      const created = await api.createCase()
+      await api.assignCase(created.id, assignToCaseworker)
+
+      const response = await api.unassignCase(created.id, {
+        body: { actorName: '   ' }
+      })
+
+      expect(response.status()).toBe(200)
+      expect((await response.json()).timeline[0]).toMatchObject({
+        action: 'unassigned',
+        performedById: caseworker.id,
+        performedByName: null
+      })
+    })
+
+    test('refuses a request body over 10 KB with 413', async ({ api }) => {
+      const created = await api.createCase()
+      await api.assignCase(created.id, assignToCaseworker)
+
+      const response = await api.unassignCase(created.id, {
+        body: { actorName: 'a'.repeat(11 * 1024) }
+      })
+
+      expect(response.status()).toBe(413)
+      const after = await (await api.getCase(created.id)).json()
+      expect(after.assignedToId).toBe(caseworker.id)
     })
 
     test('refuses a concluded case with 409', async ({ api }) => {
