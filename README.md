@@ -271,33 +271,28 @@ Traces and videos for each test are in `test-results/`. Open a trace with `npx p
 
 ## Running on GitHub
 
-GitHub Actions can't reach the CDP environments, so `.github/workflows/journey-tests.yml` builds `waste-packaging-regulators-fe` from source and runs it with docker compose (`compose.yml`) in mock mode (`MOCK_API`, `MOCK_AUTH`). It also builds and runs `waste-regulator-case-management` for the case management API tests. It runs when triggered manually (**Run workflow**) or from another workflow. The `waste-packaging-regulators-fe` pull-request workflow calls it with `@main`, so changes here take effect on PR builds once merged.
+GitHub Actions can't reach the CDP environments, so `.github/workflows/journey-tests.yml` builds `waste-packaging-regulators-fe` from source and runs it with docker compose (`compose.yml`) in mock mode (`MOCK_API`, `MOCK_AUTH`). The API tests don't run there. It runs when triggered manually (**Run workflow**) or from another workflow. The `waste-packaging-regulators-fe` pull-request workflow calls it with `@main`, so changes here take effect on PR builds once merged.
 
 Inputs:
 
-| Input                 | Default        | Description                                                                              |
-| --------------------- | -------------- | ---------------------------------------------------------------------------------------- |
-| `fe-ref`              | `main`         | `waste-packaging-regulators-fe` branch, tag or SHA to test                               |
-| `project`             | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`) |
-| `case-management-ref` | `main`         | `waste-regulator-case-management` branch, tag or SHA to run the API tests against        |
+| Input     | Default        | Description                                                                              |
+| --------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `fe-ref`  | `main`         | `waste-packaging-regulators-fe` branch, tag or SHA to test                               |
+| `project` | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`) |
 
 Steps:
 
 1. **Journey tests** (`npm run test:github`): functional specs on the selected project.
 2. **Accessibility tests** (`npm run test:github:accessibility`): on the selected project if the accessibility profile allows it, otherwise `chrome-mac`.
 3. **Compatibility tests** (`npm run test:github:cross-browser`): the `@compat`-tagged tests on `chrome-windows` and `edge-windows`, using plain Playwright with the runner's Chrome and Edge. This doesn't use BrowserStack, so the browsers are the Linux builds, not real Windows.
-4. **Case management API tests** (`npm run test:github:api`): every test in `test/api/case-management/`, including the ones that create and change cases. The workflow checks out `waste-regulator-case-management` at `case-management-ref` and starts it with docker compose after the browser tests, so a slow or failing service build doesn't hold them up. `.env.github` sets only `caseManagementBaseURL` (`http://localhost:8085`), so the waste-obligations suite doesn't run.
 
-Each step writes its own Playwright HTML report to `playwright-report/<step>/` (`playwright-report/api/` for the API tests). These reports include each test's trace and failure screenshot. After the tests, the workflow combines every step into one Allure report (`npm run report`). The `journey-test-results` artefact contains `playwright-report/` and `allure-report/index.html`; open either `index.html` directly in a browser.
+Each step writes its own Playwright HTML report to `playwright-report/<step>/`. These reports include each test's trace and failure screenshot. After the tests, the workflow combines every step into one Allure report (`npm run report`). The `journey-test-results` artefact contains `playwright-report/` and `allure-report/index.html`; open either `index.html` directly in a browser.
 
 To try it locally:
 
 ```bash
 docker compose up --build --wait waste-packaging-regulators-fe   # needs ./waste-packaging-regulators-fe checked out
 npm run test:github
-
-CASE_MANAGEMENT_PATH=../waste-regulator-case-management docker compose up --build --wait waste-regulator-case-management
-npm run test:github:api
 ```
 
 ## Security testing (OWASP ZAP)
