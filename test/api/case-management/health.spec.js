@@ -27,7 +27,7 @@ test.describe('Case management health and OpenAPI', () => {
         '/cases',
         '/cases/{id}',
         '/cases/{id}/actions/{actionId}',
-        '/cases/{id}/assign',
+        '/cases/assign',
         '/cases/{id}/unassign',
         '/cases/{id}/notes'
       ])

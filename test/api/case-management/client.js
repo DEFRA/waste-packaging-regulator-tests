@@ -148,8 +148,8 @@ export class CaseManagementApi {
     return this.request.get('cases', { headers, params })
   }
 
-  assignCase(id, body, { user = caseworker } = {}) {
-    return this.request.post(`cases/${encodeURIComponent(id)}/assign`, {
+  assignCases(body, { user = caseworker } = {}) {
+    return this.request.post('cases/assign', {
       headers: caseworkerHeaders(user),
       data: withActor(body, user)
     })
