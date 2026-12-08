@@ -83,5 +83,20 @@ test.describe('Case management caller authentication', () => {
       expect(response.status()).toBe(401)
       expect((await response.json()).title).toBe('Authentication required')
     })
+
+    test('assigning cases without a caller nation is refused with 403', async ({
+      api
+    }) => {
+      const response = await api.assignCases(
+        {
+          caseIds: ['01JZZZZZZZZZZZZZZZZZZZZZZZ'],
+          assigneeId: caseworker.id
+        },
+        { user: { ...caseworker, nation: null } }
+      )
+
+      expect(response.status()).toBe(403)
+      expect((await response.json()).title).toBe('Not authorised')
+    })
   })
 })

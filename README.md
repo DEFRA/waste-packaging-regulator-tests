@@ -329,6 +329,14 @@ Inputs:
 | `project`                 | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`)               |
 | `case-management-version` | `latest`       | `waste-regulator-case-management` image tag on Docker Hub to run the API tests against (e.g. `0.20.0`) |
 | `case-intake-version`     | `latest`       | `waste-case-intake-processor` image tag on Docker Hub for the case intake test (e.g. `0.15.0`)         |
+GitHub Actions can't reach the CDP environments, so `.github/workflows/journey-tests.yml` builds `waste-packaging-regulators-fe` from source and runs it with docker compose (`compose.yml`) in mock mode (`MOCK_API`, `MOCK_AUTH`). The API tests don't run there. It runs when triggered manually (**Run workflow**) or from another workflow. The `waste-packaging-regulators-fe` pull-request workflow calls it with `@main`, so changes here take effect on PR builds once merged.
+
+Inputs:
+
+| Input     | Default        | Description                                                                              |
+| --------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `fe-ref`  | `main`         | `waste-packaging-regulators-fe` branch, tag or SHA to test                               |
+| `project` | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`) |
 
 Steps:
 
@@ -337,7 +345,7 @@ Steps:
 3. **Compatibility tests** (`npm run test:github:cross-browser`): the `@compat`-tagged tests on `chrome-windows` and `edge-windows`, using plain Playwright with the runner's Chrome and Edge. This doesn't use BrowserStack, so the browsers are the Linux builds, not real Windows.
 4. **Case management API tests** (`npm run test:github:api`): every test in `test/api/case-management/`, including the ones that create and change cases. The workflow pulls `waste-regulator-case-management` at `case-management-version` and starts it with docker compose after the browser tests, so a slow pull or start doesn't hold them up. It does the same for `waste-case-intake-processor` at `case-intake-version`, for `case-intake.spec.js`. `.env.github` sets only `caseManagementBaseURL` (`http://localhost:8085`), so the waste-obligations suite doesn't run.
 
-Each step writes its own Playwright HTML report to `playwright-report/<step>/` (`playwright-report/api/` for the API tests). These reports include each test's trace and failure screenshot. After the tests, the workflow combines every step into one Allure report (`npm run report`). The `journey-test-results` artefact contains `playwright-report/` and `allure-report/index.html`; open either `index.html` directly in a browser.
+Each step writes its own Playwright HTML report to `playwright-report/<step>/`. These reports include each test's trace and failure screenshot. After the tests, the workflow combines every step into one Allure report (`npm run report`). The `journey-test-results` artefact contains `playwright-report/` and `allure-report/index.html`; open either `index.html` directly in a browser.
 
 To try it locally:
 

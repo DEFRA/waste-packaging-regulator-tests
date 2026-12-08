@@ -101,8 +101,9 @@ test.describe('List cases (GET /cases)', () => {
       const mine = await api.createCase({ orgId })
       const theirs = await api.createCase({ orgId })
       const nobodys = await api.createCase({ orgId })
-      await api.assignCases([mine.id], { assigneeId: caseworker.id })
-      await api.assignCases([theirs.id], {
+      await api.assignCases({ caseIds: [mine.id], assigneeId: caseworker.id })
+      await api.assignCases({
+        caseIds: [theirs.id],
         assigneeId: otherCaseworker.id
       })
 
