@@ -5,7 +5,7 @@ import {
   sharedEnvironment,
   CHANGES_SHARED_DATA
 } from './fixtures.js'
-import { CASE_INTAKE_CLIENT_ID, CSOC_COMPLETION_EVENT, randomOrgId } from './client.js'
+import { CASE_INTAKE_CLIENT_ID, CSOC_COMPLETION_EVENT } from './client.js'
 import { publishSubmissionCreated } from '../../../utils/intake-events.js'
 
 // End to end through case intake: publish a Waste Obligations

@@ -329,6 +329,7 @@ Inputs:
 | `project`                 | `edge-windows` | Browser project for the functional step (`chrome-mac`, `chrome-windows`, `edge-windows`)               |
 | `case-management-version` | `latest`       | `waste-regulator-case-management` image tag on Docker Hub to run the API tests against (e.g. `0.20.0`) |
 | `case-intake-version`     | `latest`       | `waste-case-intake-processor` image tag on Docker Hub for the case intake test (e.g. `0.15.0`)         |
+
 GitHub Actions can't reach the CDP environments, so `.github/workflows/journey-tests.yml` builds `waste-packaging-regulators-fe` from source and runs it with docker compose (`compose.yml`) in mock mode (`MOCK_API`, `MOCK_AUTH`). The API tests don't run there. It runs when triggered manually (**Run workflow**) or from another workflow. The `waste-packaging-regulators-fe` pull-request workflow calls it with `@main`, so changes here take effect on PR builds once merged.
 
 Inputs:
