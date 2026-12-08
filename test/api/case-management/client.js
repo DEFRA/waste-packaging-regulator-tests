@@ -155,10 +155,13 @@ export class CaseManagementApi {
     return this.request.get('cases', { headers, params })
   }
 
-  assignCase(id, body, { user = caseworker } = {}) {
-    return this.request.post(`cases/${encodeURIComponent(id)}/assign`, {
+  // Bulk assign: POST /cases/assign takes up to 100 case ids and returns
+  // { assigned, failed }, where each failed entry has a caseId and a reason
+  // (already_assigned, not_found, terminal_state, concurrency_conflict).
+  assignCases(caseIds, body, { user = caseworker } = {}) {
+    return this.request.post('cases/assign', {
       headers: caseworkerHeaders(user),
-      data: withActor(body, user)
+      data: withActor({ caseIds, ...body }, user)
     })
   }
 

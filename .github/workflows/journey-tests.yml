@@ -10,34 +10,52 @@ on:
   workflow_dispatch:
     inputs:
       fe-ref:
-        description: 'waste-packaging-regulators-fe branch/tag/SHA to build and test against'
+        description: 'waste-packaging-regulators-fe branch/tag/SHA to build from source and test. Leave empty to use the fe-version image'
         required: false
-        default: main
+        default: ''
+      fe-version:
+        description: 'waste-packaging-regulators-fe image tag on Docker Hub to test (e.g. 0.184.0)'
+        required: false
+        default: latest
       project:
         description: 'Playwright browser project to run (chrome-mac, chrome-windows, edge-windows)'
         required: false
         default: edge-windows
-      case-management-ref:
-        description: 'waste-regulator-case-management branch/tag/SHA to build and run the API tests against'
+      case-management-version:
+        description: 'waste-regulator-case-management image tag on Docker Hub to run the API tests against (e.g. 0.20.0)'
         required: false
-        default: main
+        default: latest
+      case-intake-version:
+        description: 'waste-case-intake-processor image tag on Docker Hub for the case intake test (e.g. 0.15.0)'
+        required: false
+        default: latest
   workflow_call:
     inputs:
       fe-ref:
-        description: 'waste-packaging-regulators-fe branch/tag/SHA to build and test against'
+        description: 'waste-packaging-regulators-fe branch/tag/SHA to build from source and test. Leave empty to use the fe-version image'
         required: false
         type: string
-        default: main
+        default: ''
+      fe-version:
+        description: 'waste-packaging-regulators-fe image tag on Docker Hub to test (e.g. 0.184.0)'
+        required: false
+        type: string
+        default: latest
       project:
         description: 'Playwright browser project to run (chrome-mac, chrome-windows, edge-windows)'
         required: false
         type: string
         default: edge-windows
-      case-management-ref:
-        description: 'waste-regulator-case-management branch/tag/SHA to build and run the API tests against'
+      case-management-version:
+        description: 'waste-regulator-case-management image tag on Docker Hub to run the API tests against (e.g. 0.20.0)'
         required: false
         type: string
-        default: main
+        default: latest
+      case-intake-version:
+        description: 'waste-case-intake-processor image tag on Docker Hub for the case intake test (e.g. 0.15.0)'
+        required: false
+        type: string
+        default: latest
 
 jobs:
   build:
@@ -58,24 +76,16 @@ jobs:
           repository: DEFRA/waste-packaging-regulator-tests
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
 
+      # Only when fe-ref is set, e.g. by the FE's pull-request check, so that
+      # check tests the PR's own code rather than the published image.
       - name: Checkout waste-packaging-regulators-fe
+        if: inputs.fe-ref != ''
         uses: actions/checkout@v5
         with:
           repository: DEFRA/waste-packaging-regulators-fe
           ref: ${{ inputs.fe-ref }}
           path: waste-packaging-regulators-fe
           token: ${{ secrets.GITHUB_TOKEN }}
-
-      # Built by docker compose for the case management API tests below.
-      # compose.yml defaults to cloning it over SSH, which needs a key the
-      # runner doesn't have, so it's checked out here and CASE_MANAGEMENT_PATH
-      # points compose at this folder.
-      - name: Checkout waste-regulator-case-management
-        uses: actions/checkout@v5
-        with:
-          repository: DEFRA/waste-regulator-case-management
-          ref: ${{ inputs.case-management-ref || 'main' }}
-          path: waste-regulator-case-management
 
       - uses: actions/setup-node@v5
         with:
@@ -97,10 +107,19 @@ jobs:
       - name: Docker Login
         uses: DEFRA/cdp-build-action/docker-login@main
 
+      # Pulled from Docker Hub at fe-version (compose.yml). When fe-ref is set,
+      # the checkout above is built and tagged fe-ref-build, and compose runs
+      # that tag instead (it uses a local image before pulling).
+      - name: Build app under test from fe-ref
+        if: inputs.fe-ref != ''
+        run: docker build --target production -t defradigital/waste-packaging-regulators-fe:fe-ref-build waste-packaging-regulators-fe
+        shell: bash
+
       - name: Start app under test (docker compose)
-        run: docker compose up --build --wait --wait-timeout 300 waste-packaging-regulators-fe
+        run: docker compose up --wait --wait-timeout 300 waste-packaging-regulators-fe
         shell: bash
         env:
+          FE_VERSION: ${{ inputs.fe-ref != '' && 'fe-ref-build' || inputs.fe-version || 'latest' }}
           MOCK_API: true
           MOCK_AUTH: true
 
@@ -146,15 +165,20 @@ jobs:
         run: npm run test:github:cross-browser -- --output=test-results/compatibility
         shell: bash
 
-      # Started after the browser tests so a slow or failing .NET build never
-      # holds them up. It needs its own MongoDB replica set
-      # (case-management-mongodb), which compose starts with it.
-      - name: Start case management API (docker compose)
+      # Pulled from Docker Hub rather than built, and started after the
+      # browser tests so a slow pull or start never holds them up. Case
+      # management needs its own MongoDB replica set (case-management-mongodb),
+      # which compose starts with it. The case intake processor (with
+      # localstack and its Waste Obligations stub) is started too, for
+      # case-intake.spec.js.
+      - name: Start case management API and case intake (docker compose)
         if: always()
-        run: docker compose up --build --wait --wait-timeout 600 waste-regulator-case-management
+        run: docker compose up --wait --wait-timeout 300 waste-regulator-case-management waste-case-intake-processor
         shell: bash
         env:
-          CASE_MANAGEMENT_PATH: ./waste-regulator-case-management
+          # Image tags on Docker Hub (compose.yml).
+          CASE_MANAGEMENT_VERSION: ${{ inputs.case-management-version || 'latest' }}
+          CASE_INTAKE_VERSION: ${{ inputs.case-intake-version || 'latest' }}
 
       # The service runs in Development, so requests need no caller API keys,
       # and ENVIRONMENT=github lets the tests that create and change cases run.
