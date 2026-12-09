@@ -12,6 +12,8 @@ coverage
 .env.local
 .cursor/
 scripts/
+# ...but not the compose init scripts (localstack topics/queues, mongodb)
+!docker/scripts/
 .husky/prepare-commit-msg
 playwright/.auth/
 playwright-report/
