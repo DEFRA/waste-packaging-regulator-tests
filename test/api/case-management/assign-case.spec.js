@@ -303,6 +303,7 @@ test.describe('Assign and unassign cases', () => {
     }
   })
 
+  // Unassign is still per case.
   test.describe('POST /cases/{id}/unassign', () => {
     test('removes the assignee', async ({ api }) => {
       const created = await api.createCase()
@@ -355,6 +356,35 @@ test.describe('Assign and unassign cases', () => {
       expect((await response.json()).detail).toBe(
         `Actor name must be ${MAX_NAME_LENGTH} characters or fewer.`
       )
+    })
+
+    test('records no name when actorName is blank', async ({ api }) => {
+      const created = await api.createCase()
+      await api.assignCases({ caseIds: [created.id], ...assignToCaseworker })
+
+      const response = await api.unassignCase(created.id, {
+        body: { actorName: '   ' }
+      })
+
+      expect(response.status()).toBe(200)
+      expect((await response.json()).timeline[0]).toMatchObject({
+        action: 'unassigned',
+        performedById: caseworker.id,
+        performedByName: null
+      })
+    })
+
+    test('refuses a request body over 10 KB with 413', async ({ api }) => {
+      const created = await api.createCase()
+      await api.assignCases({ caseIds: [created.id], ...assignToCaseworker })
+
+      const response = await api.unassignCase(created.id, {
+        body: { actorName: 'a'.repeat(11 * 1024) }
+      })
+
+      expect(response.status()).toBe(413)
+      const after = await (await api.getCase(created.id)).json()
+      expect(after.assignedToId).toBe(caseworker.id)
     })
 
     test('refuses a concluded case with 409', async ({ api }) => {

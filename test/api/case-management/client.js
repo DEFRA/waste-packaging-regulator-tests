@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 
 // Callers and headers mirror the Bruno collection in
 // waste-regulator-case-management/bruno (opencollection.yml): POST /cases is
@@ -42,8 +42,8 @@ export const CSOC_COMPLETION_EVENT = {
 // environments: locally the service runs in Development and trusts the
 // caller headers without a key.
 const callerApiKeys = {
-  [CASE_INTAKE_CLIENT_ID]: process.env.AUTH_API_KEY__CASE_INTAKE,
-  [FRONTEND_CLIENT_ID]: process.env.AUTH_API_KEY__MANAGEMENT_FE
+  [CASE_INTAKE_CLIENT_ID]: process.env.AUTH_SHARED_SECRET__CASE_INTAKE,
+  [FRONTEND_CLIENT_ID]: process.env.AUTH_SHARED_SECRET__MANAGEMENT_FE
 }
 
 function callerHeaders(clientId) {
@@ -91,13 +91,20 @@ function withActor(body, user, { email = false } = {}) {
   }
 }
 
+// A random 6-digit organisation id, e.g. '482913'. Case Management accepts
+// any non-empty string. Tests that need cases no other test can share an
+// orgId with (the list filters) set their own UUID instead.
+export function randomOrgId() {
+  return String(randomInt(100000, 1000000))
+}
+
 export function caseSubmission(overrides = {}) {
   return {
     caseType: 'CSoC',
     sourceSystemId: randomUUID(),
     completionEvent: CSOC_COMPLETION_EVENT,
     nation: caseworker.nation,
-    orgId: randomUUID(),
+    orgId: randomOrgId(),
     producerType: 'DIRECT_PRODUCER',
     ...overrides
   }

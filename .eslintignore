@@ -3,3 +3,5 @@
 /docker
 /dist
 /reports
+/playwright-report
+/test-results
