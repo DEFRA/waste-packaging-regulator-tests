@@ -100,9 +100,6 @@ test.describe('Submit case (POST /cases)', () => {
         dateSubmitted: { value: '2026-03-31T10:15:00Z', type: 'date' }
       }
     })
-
-    console.log('Submitting case with sourceSystemId:', submission)
-
     const response = await api.submitCase(submission)
 
     expect(response.status()).toBe(201)
