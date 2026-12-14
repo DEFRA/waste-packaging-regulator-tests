@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/organisations/organisation-with-persons/4980cc78-75c7-41ad-8c10-919ec1fbb803"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "externalId": "4980cc78-75c7-41ad-8c10-919ec1fbb803",
+      "name": "Example Scheme Operator England Ltd",
+      "referenceNumber": "100002",
+      "persons": [
+        {
+          "serviceRole": "Approved Person",
+          "email": "approved-person-100002@example.test",
+          "firstName": "Approved Person",
+          "lastName": "100002",
+          "telephoneNumber": "01234 000000"
+        }
+      ]
+    }
+  }
+}

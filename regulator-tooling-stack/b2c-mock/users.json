@@ -1,0 +1,50 @@
+[
+  {
+    "userId": "eb8d75a1-eca8-4433-aeb4-95b5d6df3afa",
+    "email": "regulator-admin-england@epr-local.test",
+    "givenName": "Regulator Admin",
+    "familyName": "England",
+    "organisation": "Environment Agency (regulator)",
+    "role": "Regulator Admin"
+  },
+  {
+    "userId": "3d3e1599-a6a6-4737-a77e-c34bc03c9efc",
+    "email": "regulator-basic-england@epr-local.test",
+    "givenName": "Regulator Basic",
+    "familyName": "England",
+    "organisation": "Environment Agency (regulator)",
+    "role": "Regulator Basic"
+  },
+  {
+    "userId": "48c89416-befd-44bd-82c2-7207998fca9f",
+    "email": "regulator-admin-wales@epr-local.test",
+    "givenName": "Regulator Admin",
+    "familyName": "Wales",
+    "organisation": "Natural Resources Wales (regulator)",
+    "role": "Regulator Admin"
+  },
+  {
+    "userId": "411b803f-8b76-4157-9f3c-929600b0c470",
+    "email": "regulator-admin-scotland@epr-local.test",
+    "givenName": "Regulator Admin",
+    "familyName": "Scotland",
+    "organisation": "Scottish Environment Protection Agency (regulator)",
+    "role": "Regulator Admin"
+  },
+  {
+    "userId": "5d8d8dac-3d95-43d1-9db7-0b87615c6061",
+    "email": "regulator-admin-northern-ireland@epr-local.test",
+    "givenName": "Regulator Admin",
+    "familyName": "Northern Ireland",
+    "organisation": "Northern Ireland Environment Agency (regulator)",
+    "role": "Regulator Admin"
+  },
+  {
+    "userId": "a7442d25-5276-4fe0-95c1-a9cc7fa79d8a",
+    "email": "producer@epr-local.test",
+    "givenName": "Producer",
+    "familyName": "Not A Regulator",
+    "organisation": "Example Producer England Ltd (100001)",
+    "role": "Approved Person"
+  }
+]

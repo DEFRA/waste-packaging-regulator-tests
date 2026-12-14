@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/organisations/organisation-with-persons/1248e9db-2e2c-4093-b5bd-231140b07793"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "externalId": "1248e9db-2e2c-4093-b5bd-231140b07793",
+      "name": "Example Scheme Operator Scotland Ltd",
+      "referenceNumber": "100004",
+      "persons": [
+        {
+          "serviceRole": "Approved Person",
+          "email": "approved-person-100004@example.test",
+          "firstName": "Approved Person",
+          "lastName": "100004",
+          "telephoneNumber": "01234 000000"
+        }
+      ]
+    }
+  }
+}

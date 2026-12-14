@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/organisations/organisations-by-companies-house-numbers",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.companiesHouseNumbers[?(@ == '00000002')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": [
+      {
+        "externalId": "4980cc78-75c7-41ad-8c10-919ec1fbb803",
+        "name": "Example Scheme Operator England Ltd",
+        "referenceNumber": "100002",
+        "companiesHouseNumber": "00000002",
+        "isComplianceScheme": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/users/user-organisations",
+    "queryParameters": {
+      "userId": {
+        "equalTo": "48c89416-befd-44bd-82c2-7207998fca9f"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "user": {
+        "firstName": "Regulator Admin",
+        "lastName": "Wales",
+        "email": "regulator-admin-wales@epr-local.test",
+        "telephone": "01234 000000",
+        "serviceRole": "Regulator Admin",
+        "serviceRoleId": 4,
+        "organisations": [
+          {
+            "name": "Natural Resources Wales",
+            "nationId": 4
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/users/user-organisations",
+    "queryParameters": {
+      "userId": {
+        "equalTo": "a7442d25-5276-4fe0-95c1-a9cc7fa79d8a"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "user": {
+        "firstName": "Producer",
+        "lastName": "Not A Regulator",
+        "email": "producer@epr-local.test",
+        "telephone": "01234 000000",
+        "serviceRole": "Approved Person",
+        "serviceRoleId": 1,
+        "organisations": [
+          {
+            "name": "Example Producer England Ltd",
+            "nationId": 1
+          }
+        ]
+      }
+    }
+  }
+}

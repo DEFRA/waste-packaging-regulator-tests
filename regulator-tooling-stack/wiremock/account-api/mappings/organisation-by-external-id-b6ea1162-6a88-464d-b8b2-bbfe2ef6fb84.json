@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/organisations/organisations-by-externalIds",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.externalIds[?(@ == 'b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "organisations": [
+        {
+          "externalId": "b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84",
+          "name": "Example Producer England Ltd",
+          "referenceNumber": "100001",
+          "companiesHouseNumber": "00000001",
+          "isComplianceScheme": false
+        }
+      ],
+      "notFoundExternalIds": []
+    }
+  }
+}

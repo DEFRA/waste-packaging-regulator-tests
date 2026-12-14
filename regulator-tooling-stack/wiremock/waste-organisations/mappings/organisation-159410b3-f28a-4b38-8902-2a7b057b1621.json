@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/organisations/159410b3-f28a-4b38-8902-2a7b057b1621",
+    "headers": {
+      "Authorization": {
+        "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "159410b3-f28a-4b38-8902-2a7b057b1621",
+      "name": "Example Compliance Scheme England",
+      "tradingName": "Example Scheme Operator England Ltd",
+      "businessCountry": "GB-ENG",
+      "companiesHouseNumber": "00000002",
+      "address": {
+        "addressLine1": "2 Example Street",
+        "postcode": "AA1 1AA",
+        "country": "GB-ENG"
+      },
+      "registrations": [
+        {
+          "created": "2026-03-31T00:00:00+00:00",
+          "updated": "2026-03-31T00:00:00+00:00",
+          "status": "REGISTERED",
+          "type": "COMPLIANCE_SCHEME",
+          "registrationYear": 2026
+        }
+      ]
+    }
+  }
+}

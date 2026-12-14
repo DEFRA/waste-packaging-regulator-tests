@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/organisations/e6e054d7-46fe-499c-ac1d-114d852df7d5",
+    "headers": {
+      "Authorization": {
+        "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "e6e054d7-46fe-499c-ac1d-114d852df7d5",
+      "name": "Example Compliance Scheme Scotland",
+      "tradingName": "Example Scheme Operator Scotland Ltd",
+      "businessCountry": "GB-SCT",
+      "companiesHouseNumber": "00000004",
+      "address": {
+        "addressLine1": "4 Example Street",
+        "postcode": "AA1 1AA",
+        "country": "GB-SCT"
+      },
+      "registrations": [
+        {
+          "created": "2026-03-31T00:00:00+00:00",
+          "updated": "2026-03-31T00:00:00+00:00",
+          "status": "REGISTERED",
+          "type": "COMPLIANCE_SCHEME",
+          "registrationYear": 2026
+        }
+      ]
+    }
+  }
+}

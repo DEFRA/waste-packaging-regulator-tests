@@ -1,0 +1,126 @@
+{
+  "id": "e4d436ee305151187162e41a",
+  "version": 1,
+  "created": "2026-11-03T11:30:00+00:00",
+  "updated": "2026-11-03T11:30:00+00:00",
+  "status": "Submitted",
+  "organisation": {
+    "id": "159410b3-f28a-4b38-8902-2a7b057b1621",
+    "registrationType": "ComplianceScheme",
+    "name": null,
+    "complianceSchemeName": "Example Compliance Scheme England",
+    "schemeOperatorName": "Example Scheme Operator England Ltd",
+    "referenceNumber": "100002",
+    "address": {},
+    "businessCountry": "GB-ENG",
+    "regulator": "Environment Agency",
+    "regulatorEmail": "regulator-england@example.test",
+    "companiesHouseNumber": "00000002"
+  },
+  "obligationYear": 2026,
+  "obligations": [
+    {
+      "material": "Aluminium",
+      "recyclingTarget": 1,
+      "tonnages": {
+        "material": 215,
+        "awaitingAcceptance": 0,
+        "accepted": 215,
+        "outstanding": 0,
+        "obligated": 215
+      },
+      "status": "Met"
+    },
+    {
+      "material": "Paper",
+      "recyclingTarget": 1,
+      "tonnages": {
+        "material": 870,
+        "awaitingAcceptance": 0,
+        "accepted": 870,
+        "outstanding": 0,
+        "obligated": 870
+      },
+      "status": "Met"
+    },
+    {
+      "material": "Plastic",
+      "recyclingTarget": 1,
+      "tonnages": {
+        "material": 1376,
+        "awaitingAcceptance": 0,
+        "accepted": 1376,
+        "outstanding": 364,
+        "obligated": 1740
+      },
+      "status": "NotMet"
+    },
+    {
+      "material": "Steel",
+      "recyclingTarget": 1,
+      "tonnages": {
+        "material": 365,
+        "awaitingAcceptance": 0,
+        "accepted": 365,
+        "outstanding": 0,
+        "obligated": 365
+      },
+      "status": "Met"
+    },
+    {
+      "material": "Wood",
+      "recyclingTarget": 1,
+      "tonnages": {
+        "material": 80,
+        "awaitingAcceptance": 0,
+        "accepted": 80,
+        "outstanding": 0,
+        "obligated": 80
+      },
+      "status": "Met"
+    },
+    {
+      "material": "GlassRemelt",
+      "recyclingTarget": 1,
+      "tonnages": {
+        "material": 420,
+        "awaitingAcceptance": 0,
+        "accepted": 420,
+        "outstanding": 0,
+        "obligated": 420
+      },
+      "status": "Met"
+    },
+    {
+      "material": "Glass",
+      "recyclingTarget": 1,
+      "tonnages": {
+        "material": 220,
+        "awaitingAcceptance": 0,
+        "accepted": 220,
+        "outstanding": 0,
+        "obligated": 220
+      },
+      "status": "Met"
+    }
+  ],
+  "obligationStatus": "NotMet",
+  "obligationCoveragePercentage": 84,
+  "declarationText": {
+    "text": "I declare...",
+    "language": "en"
+  },
+  "submitterName": "Submitter Two",
+  "isRegulation43Compliant": true,
+  "audit": [
+    {
+      "action": "Submitted",
+      "timestamp": "2026-11-03T11:30:00+00:00",
+      "user": {
+        "id": "731f5cfe-970b-4c0f-a41a-745c85d7b99d",
+        "email": "submitter-2@example.test",
+        "name": "Submitter Two"
+      }
+    }
+  ]
+}

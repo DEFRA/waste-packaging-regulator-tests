@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/organisations/organisation-with-persons/b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "externalId": "b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84",
+      "name": "Example Producer England Ltd",
+      "referenceNumber": "100001",
+      "persons": [
+        {
+          "serviceRole": "Approved Person",
+          "email": "approved-person-100001@example.test",
+          "firstName": "Approved Person",
+          "lastName": "100001",
+          "telephoneNumber": "01234 000000"
+        }
+      ]
+    }
+  }
+}
