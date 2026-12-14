@@ -150,6 +150,8 @@ Requests are sent the way the Bruno collection sends them. `POST /cases` goes as
 
 Concluding a case doesn't call the source system back: the service publishes the rendered completion event to SNS asynchronously. The accept and cancel tests check the case and its timeline, and that an action is refused when its completion event can't be rendered; they don't check the published message.
 
+Only the case's assignee can apply an action, so these tests assign the case to the caseworker first, and check that anyone else gets 409 `Not assigned to caller`. They need a Case Management version with that check.
+
 | Variable                                                               | Purpose                                                                                                                                          |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `caseManagementBaseURL`                                                | The service URL, set in each `.env` file (`local` → `http://localhost:8085`, `dev` → the CDP ephemeral-protected URL, blank in `test`).          |

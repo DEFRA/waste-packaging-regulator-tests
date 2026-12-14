@@ -4,7 +4,7 @@ import {
   sharedEnvironment,
   CHANGES_SHARED_DATA
 } from './fixtures.js'
-import { caseworker } from './client.js'
+import { caseworker, otherCaseworker } from './client.js'
 
 const CANCEL_REASON = 'Test cancellation.'
 
@@ -17,7 +17,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
 
   test.describe('cancel', () => {
     test('cancels the case and records the decision', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'cancel', {
         decision: { reason: CANCEL_REASON }
@@ -62,7 +62,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
 
   test.describe('accept', () => {
     test('accepts the case with no decision', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {})
 
@@ -100,7 +100,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
       test(`refuses an action ${label} with 400 and leaves the case open`, async ({
         api
       }) => {
-        const created = await api.createCase()
+        const created = await api.createAssignedCase()
 
         const response = await api.applyAction(created.id, 'accept', {
           [field]: value
@@ -114,6 +114,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
         const after = await (await api.getCase(created.id)).json()
         expect(after.stateId).toBe('SUBMITTED')
         expect(after.timeline.map((entry) => entry.action)).toEqual([
+          'assigned',
           'case-created'
         ])
       })
@@ -152,7 +153,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     })
 
     test('trims the actorName recorded on the timeline', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {
         actorName: `  ${caseworker.name}  `
@@ -167,7 +168,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     // The actor's name used to travel in a header, which mangled characters
     // outside Latin-1. In the body it arrives intact.
     test('keeps a name outside Latin-1 intact', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {
         actorName: '  Gwŷn Jones  ',
@@ -215,6 +216,46 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
 
     expect(response.status()).toBe(409)
     expect((await response.json()).title).toBe('Action not allowed')
+  })
+
+  test.describe('only the assignee can act', () => {
+    test('refuses an action on an unassigned case with 409 and leaves it open', async ({
+      api
+    }) => {
+      const created = await api.createCase()
+
+      const response = await api.applyAction(created.id, 'accept', {})
+
+      expect(response.status()).toBe(409)
+      expect((await response.json()).title).toBe('Not assigned to caller')
+      const after = await (await api.getCase(created.id)).json()
+      expect(after).toMatchObject({ stateId: 'SUBMITTED', isTerminal: false })
+      expect(after.timeline.map((entry) => entry.action)).toEqual([
+        'case-created'
+      ])
+    })
+
+    test('refuses an action on a case assigned to someone else with 409 and leaves it open', async ({
+      api
+    }) => {
+      const created = await api.createAssignedCase(
+        {},
+        { user: otherCaseworker }
+      )
+
+      const response = await api.applyAction(created.id, 'cancel', {
+        decision: { reason: CANCEL_REASON }
+      })
+
+      expect(response.status()).toBe(409)
+      expect((await response.json()).title).toBe('Not assigned to caller')
+      const after = await (await api.getCase(created.id)).json()
+      expect(after).toMatchObject({
+        stateId: 'SUBMITTED',
+        isTerminal: false,
+        assignedToId: otherCaseworker.id
+      })
+    })
   })
 
   test('returns 404 for a case that does not exist', async ({ api }) => {
