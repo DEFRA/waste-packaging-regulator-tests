@@ -35,7 +35,9 @@ docker compose down                     # stop, keeping the data
 docker compose down --volumes           # stop and delete the data; the next up seeds again
 ```
 
-The host ports are 3000, 4566, 6379, 7154, 8005, 8020, 8022, 8024, 8443 and 27017. Most are the same as in epr-local-environment and the root `compose.yml`, so run one stack at a time.
+The host ports are 3000, 4566, 6379, 7154, 8005, 8020, 8022, 8024, 8080, 8443 and 27017. Most are the same as in epr-local-environment and the root `compose.yml`, so run one stack at a time.
+
+[Dozzle](https://dozzle.dev/) at <http://localhost:8080> shows the live logs of this stack's containers.
 
 Each service image is pulled on every `up`. To pin a tag, set its variable in the environment or in a `.env` file here, for example `WASTE_PACKAGING_REGULATORS_FE=0.193.0`. The variables are named as in epr-local-environment: `WASTE_PACKAGING_REGULATORS_FE`, `WASTE_REGULATOR_DASHBOARD_FE`, `REGULATORS_WASTE_PROXY`, `WASTE_REGULATOR_CASE_MANAGEMENT`, `WASTE_CASE_INTAKE_PROCESSOR`, `WASTE_REGULATOR_TEST_STUB`.
 
