@@ -152,10 +152,10 @@ export class CaseManagementApi {
       { caseIds: [created.id], assigneeId: user.id, assigneeName: user.name },
       { user }
     )
-    const body = response.ok() ? await response.json() : null
-    if (body?.assigned?.length !== 1) {
+    const text = await response.text()
+    if (!response.ok() || JSON.parse(text).assigned?.length !== 1) {
       throw new Error(
-        `Assigning case ${created.id} returned ${response.status()}: ${JSON.stringify(body)}`
+        `Assigning case ${created.id} returned ${response.status()}: ${text}`
       )
     }
     return created
