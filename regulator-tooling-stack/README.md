@@ -35,6 +35,12 @@ docker compose down                     # stop, keeping the data
 docker compose down --volumes           # stop and delete the data; the next up seeds again
 ```
 
+To reset the data and seed it again, for example after changing the [seed data](#seed-data) or the stubs:
+
+```sh
+docker compose down --volumes && docker compose up -d --wait
+```
+
 The host ports are 3000, 4566, 6379, 7154, 8005, 8020, 8022, 8024, 8080, 8443 and 27017. Most are the same as in epr-local-environment and the root `compose.yml`, so run one stack at a time.
 
 [Dozzle](https://dozzle.dev/) at <http://localhost:8080> shows the live logs of this stack's containers.
