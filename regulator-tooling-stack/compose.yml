@@ -127,8 +127,12 @@ services:
       default:
         aliases:
           - epr-backend-account-microservice
+    depends_on:
+      seed-generate:
+        condition: service_completed_successfully
     volumes:
       - ./wiremock/account-api:/home/wiremock:ro
+      - generated-account-api:/home/wiremock/mappings/generated:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
       interval: 3s
@@ -142,8 +146,12 @@ services:
       default:
         aliases:
           - waste-organisations
+    depends_on:
+      seed-generate:
+        condition: service_completed_successfully
     volumes:
       - ./wiremock/waste-organisations:/home/wiremock:ro
+      - generated-waste-organisations:/home/wiremock/mappings/generated:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
       interval: 3s
@@ -183,8 +191,12 @@ services:
       default:
         aliases:
           - waste-obligations
+    depends_on:
+      seed-generate:
+        condition: service_completed_successfully
     volumes:
       - ./wiremock/waste-obligations:/home/wiremock:ro
+      - generated-waste-obligations:/home/wiremock/mappings/generated:ro
       - ./certs/https:/https:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
@@ -469,6 +481,18 @@ services:
   ################################################################################
   # Seed data
 
+  # Writes England's bulk organisations, as stubs and events, into the generated-* volumes: see seed/generate.mjs.
+  seed-generate:
+    image: node:22.13.1-alpine@sha256:e2b39f7b64281324929257d0f8004fb6cb4bf0fdfb9aa8cedb235a766aec31da
+    command: ["node", "/stack/seed/generate.mjs"]
+    volumes:
+      - ./seed:/stack/seed:ro
+      - ./wiremock:/stack/wiremock:ro
+      - generated-events:/stack/seed/events/generated
+      - generated-account-api:/stack/wiremock/account-api/mappings/generated
+      - generated-waste-obligations:/stack/wiremock/waste-obligations/mappings/generated
+      - generated-waste-organisations:/stack/wiremock/waste-organisations/mappings/generated
+
   # Cases are created through intake, as in CDP: see seed/publish.sh.
   seed-submitted-declarations:
     image: amazon/aws-cli:2.39.6@sha256:eccdb3ec77e159d43ca6a750a70738c546883138be7f094498294a1477ec7e42
@@ -482,6 +506,23 @@ services:
       AWS_ENDPOINT_URL: http://floci:4566
     volumes:
       - ./seed:/seed:ro
+      - generated-events:/seed/events/generated:ro
+
+  # Assigns, accepts and cancels some of those cases through case management: see seed/progress.mjs.
+  seed-case-progress:
+    image: node:22.13.1-alpine@sha256:e2b39f7b64281324929257d0f8004fb6cb4bf0fdfb9aa8cedb235a766aec31da
+    command: ["node", "/seed/progress.mjs"]
+    depends_on:
+      seed-submitted-declarations:
+        condition: service_completed_successfully
+      waste-regulator-case-management:
+        condition: service_healthy
+    volumes:
+      - ./seed:/seed:ro
 
 volumes:
   mongodb-data:
+  generated-events:
+  generated-account-api:
+  generated-waste-obligations:
+  generated-waste-organisations:

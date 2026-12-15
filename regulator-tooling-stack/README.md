@@ -35,6 +35,12 @@ docker compose down                     # stop, keeping the data
 docker compose down --volumes           # stop and delete the data; the next up seeds again
 ```
 
+To reset the data and seed it again, for example after changing the [seed data](#seed-data) or the stubs:
+
+```sh
+docker compose down --volumes && docker compose up -d --wait
+```
+
 The host ports are 3000, 4566, 6379, 7154, 8005, 8020, 8022, 8024, 8080, 8443 and 27017. Most are the same as in epr-local-environment and the root `compose.yml`, so run one stack at a time.
 
 [Dozzle](https://dozzle.dev/) at <http://localhost:8080> shows the live logs of this stack's containers.
@@ -60,9 +66,9 @@ To skip the picker, set `B2CMOCK_AUTO_SELECT_USER_ID` to one of the `userId`s.
 
 ## Seed data
 
-On every `up`, `seed-submitted-declarations` publishes the events in [`seed/events/`](seed/events/) to `waste_obligations_analytics_events`. Each one is the event Waste Obligations sends when a declaration is submitted. The intake processor reads each declaration from the waste-obligations stub and creates its case in case management, as in CDP. Publishing an event again doesn't create a second case.
+Every `up` creates the cases through intake, as in CDP, then assigns, accepts and cancels some of England's through case management's API: see the [seed README](seed/README.md).
 
-There are four submitted declarations: England and Wales direct producers, and England and Scotland compliance schemes. Northern Ireland has one organisation that hasn't submitted.
+England has 30 cases on each case-management tab for each of direct producers and compliance schemes: Unassigned, Assigned to me (as Regulator Admin England) and Completed, so each tab has a second page. Wales has a direct producer's case and Scotland a compliance scheme's. Northern Ireland has one organisation that hasn't submitted.
 
 The waste-obligations stub filters its lists by the `country` the frontend sends for the signed-in regulator's nation, and ignores every other query parameter. Accepting or cancelling a declaration there doesn't change what it returns. Case management keeps the cases' state.
 
