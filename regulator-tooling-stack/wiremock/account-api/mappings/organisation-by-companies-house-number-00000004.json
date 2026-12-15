@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/organisations/organisations-by-companies-house-numbers",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.companiesHouseNumbers[?(@ == '00000004')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": [
+      {
+        "externalId": "1248e9db-2e2c-4093-b5bd-231140b07793",
+        "name": "Example Scheme Operator Scotland Ltd",
+        "referenceNumber": "100004",
+        "companiesHouseNumber": "00000004",
+        "isComplianceScheme": true
+      }
+    ]
+  }
+}

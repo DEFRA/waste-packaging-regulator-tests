@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/organisations",
+    "headers": {
+      "Authorization": {
+        "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "organisations": []
+    }
+  }
+}

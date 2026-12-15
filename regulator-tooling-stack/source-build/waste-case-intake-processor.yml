@@ -1,0 +1,6 @@
+# Builds waste-case-intake-processor from its sibling clone instead of pulling the published image. See README.md.
+services:
+  waste-case-intake-processor:
+    image: local/waste-case-intake-processor:dev
+    pull_policy: build
+    build: ../../waste-case-intake-processor

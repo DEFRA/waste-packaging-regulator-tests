@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/organisations/e6e054d7-46fe-499c-ac1d-114d852df7d5/compliance-declarations/d2033ba312a9d002c72cb7a0",
+    "headers": {
+      "Authorization": {
+        "or": [
+          {
+            "equalTo": "Basic d2FzdGUtY2FzZS1pbnRha2UtcHJvY2Vzc29yOndhc3RlLWNhc2UtaW50YWtlLXByb2Nlc3Nvci1wd2Q="
+          },
+          {
+            "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "declaration-d2033ba312a9d002c72cb7a0.json"
+  }
+}

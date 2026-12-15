@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/organisations/organisations-by-externalIds",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.externalIds[?(@ == '839e70a3-f6e6-45ff-9460-6d7374d62381')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "organisations": [
+        {
+          "externalId": "839e70a3-f6e6-45ff-9460-6d7374d62381",
+          "name": "Example Producer Northern Ireland Ltd",
+          "referenceNumber": "100005",
+          "companiesHouseNumber": "00000005",
+          "isComplianceScheme": false
+        }
+      ],
+      "notFoundExternalIds": []
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/users/user-organisations",
+    "queryParameters": {
+      "userId": {
+        "equalTo": "5d8d8dac-3d95-43d1-9db7-0b87615c6061"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "user": {
+        "firstName": "Regulator Admin",
+        "lastName": "Northern Ireland",
+        "email": "regulator-admin-northern-ireland@epr-local.test",
+        "telephone": "01234 000000",
+        "serviceRole": "Regulator Admin",
+        "serviceRoleId": 4,
+        "organisations": [
+          {
+            "name": "Northern Ireland Environment Agency",
+            "nationId": 2
+          }
+        ]
+      }
+    }
+  }
+}

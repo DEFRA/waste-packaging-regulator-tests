@@ -1,0 +1,46 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/compliance-declarations/unsubmitted",
+    "queryParameters": {
+      "country": {
+        "equalTo": "GB-NIR"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "or": [
+          {
+            "equalTo": "Basic d2FzdGUtY2FzZS1pbnRha2UtcHJvY2Vzc29yOndhc3RlLWNhc2UtaW50YWtlLXByb2Nlc3Nvci1wd2Q="
+          },
+          {
+            "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "unsubmittedOrganisations": [
+        {
+          "organisationId": "839e70a3-f6e6-45ff-9460-6d7374d62381",
+          "registrationType": "DirectProducer",
+          "name": "Example Producer Northern Ireland Ltd",
+          "schemeOperatorName": null,
+          "referenceNumber": "100005",
+          "recyclingObligationsMet": false,
+          "obligationCoveragePercentage": 0
+        }
+      ],
+      "total": 1,
+      "page": 1,
+      "pageSize": 1
+    }
+  }
+}

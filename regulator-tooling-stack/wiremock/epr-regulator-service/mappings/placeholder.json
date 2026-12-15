@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPattern": "/.*"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "body": "<!DOCTYPE html><html lang=\"en\"><head><title>epr-regulator-service (stub)</title></head><body><h1>epr-regulator-service</h1><p>This is the Azure regulator service, which regulator-tooling-stack does not run.</p><p>To run the full regulator estate including legacy Azure services see <a href=\"https://github.com/DEFRA/epr-local-environment\">epr-local-environment</a>.</p><p><a href=\"https://localhost:3000/dashboard\">Return to dashboard</a></p></body></html>"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/organisations/organisation-with-persons/839e70a3-f6e6-45ff-9460-6d7374d62381"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "externalId": "839e70a3-f6e6-45ff-9460-6d7374d62381",
+      "name": "Example Producer Northern Ireland Ltd",
+      "referenceNumber": "100005",
+      "persons": [
+        {
+          "serviceRole": "Approved Person",
+          "email": "approved-person-100005@example.test",
+          "firstName": "Approved Person",
+          "lastName": "100005",
+          "telephoneNumber": "01234 000000"
+        }
+      ]
+    }
+  }
+}

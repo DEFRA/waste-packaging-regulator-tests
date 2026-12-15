@@ -5,6 +5,7 @@ Playwright end-to-end test suite for the regulator certificates of compliance se
 - [Local Development](#local-development)
   - [Requirements](#requirements)
   - [Setup](#setup)
+- [Regulator-tooling stack](#regulator-tooling-stack)
 - [Profiles](#profiles)
   - [Functional](#functional)
   - [Accessibility](#accessibility)
@@ -45,6 +46,10 @@ npx playwright install chromium chrome msedge
 ```
 
 `chromium` is used by the auth `setup` project and local Chrome runs. `chrome` and `msedge` are the Google Chrome and Microsoft Edge channels used by the [browser projects](#cross-browser-testing). `npm run install:browsers` installs Chromium only.
+
+## Regulator-tooling stack
+
+[`regulator-tooling-stack/`](regulator-tooling-stack/README.md) is a separate Docker Compose stack. It runs all the regulator-tooling team's CDP services together, with other teams' services and Azure mocked at the network edge. It doesn't depend on anything else in this repo, and the tests and workflows don't use it. See [its README](regulator-tooling-stack/README.md) for how to run it.
 
 ## Profiles
 

@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/organisations/b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84",
+    "headers": {
+      "Authorization": {
+        "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84",
+      "name": "Example Producer England Ltd",
+      "tradingName": null,
+      "businessCountry": "GB-ENG",
+      "companiesHouseNumber": "00000001",
+      "address": {
+        "addressLine1": "1 Example Street",
+        "postcode": "AA1 1AA",
+        "country": "GB-ENG"
+      },
+      "registrations": [
+        {
+          "created": "2026-03-31T00:00:00+00:00",
+          "updated": "2026-03-31T00:00:00+00:00",
+          "status": "REGISTERED",
+          "type": "DIRECT_PRODUCER",
+          "registrationYear": 2026
+        }
+      ]
+    }
+  }
+}
