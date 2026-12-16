@@ -92,7 +92,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
       { actionId: 'cancel', body: { decision: { reason: CANCEL_REASON } } }
     ]
     for (const { actionId, body } of actions) {
-      test(`${actionId} unassigns the case and records who completed it and when`, async ({
+      test(`${actionId} unassigns the case and records who closed it and when`, async ({
         api
       }) => {
         const created = await api.createAssignedCase()
@@ -105,10 +105,10 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
           isTerminal: true,
           assignedToId: null,
           assignedToName: null,
-          completedById: caseworker.id,
-          completedByName: caseworker.name
+          closedById: caseworker.id,
+          closedByName: caseworker.name
         })
-        expect(Date.parse(after.completedAt)).not.toBeNaN()
+        expect(Date.parse(after.closedAt)).not.toBeNaN()
         expect(after.timeline[0]).toMatchObject({
           action: 'state-changed',
           details: {
