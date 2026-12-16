@@ -86,6 +86,40 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     })
   })
 
+  test.describe('completing a case', () => {
+    const actions = [
+      { actionId: 'accept', body: {} },
+      { actionId: 'cancel', body: { decision: { reason: CANCEL_REASON } } }
+    ]
+    for (const { actionId, body } of actions) {
+      test(`${actionId} unassigns the case and records who closed it and when`, async ({
+        api
+      }) => {
+        const created = await api.createAssignedCase()
+
+        const response = await api.applyAction(created.id, actionId, body)
+
+        expect(response.status()).toBe(200)
+        const after = await (await api.getCase(created.id)).json()
+        expect(after).toMatchObject({
+          isTerminal: true,
+          assignedToId: null,
+          assignedToName: null,
+          closedById: caseworker.id,
+          closedByName: caseworker.name
+        })
+        expect(Date.parse(after.closedAt)).not.toBeNaN()
+        expect(after.timeline[0]).toMatchObject({
+          action: 'state-changed',
+          details: {
+            previousAssigneeId: caseworker.id,
+            previousAssigneeName: caseworker.name
+          }
+        })
+      })
+    }
+  })
+
   test.describe('when the completion event cannot be rendered', () => {
     // CSoC's completion event has {{actor.email}} and {{actor.name}}
     // placeholders, filled from the request's actorEmail and actorName. A
