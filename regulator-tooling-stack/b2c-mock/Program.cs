@@ -83,7 +83,7 @@ app.Run(async context =>
 
     if (path.EndsWith("/.well-known/openid-configuration", StringComparison.OrdinalIgnoreCase))
     {
-        await WriteJson(context, Discovery());
+        await WriteJson(context, Discovery(context));
         return;
     }
 
@@ -124,15 +124,26 @@ app.Run(async context =>
 app.Run();
 return;
 
-object Discovery() => new Dictionary<string, object?>
+object Discovery(HttpContext context)
 {
+    // Host-side frontends (npm run dev) call discovery on https://localhost:8443 and must not be
+    // sent to the docker-only b2c-mock hostname for token or JWKS. Containers still reach the mock
+    // on internalOrigin when they fetch discovery by service name.
+    var host = context.Request.Host.Host;
+    var preferBrowserOrigin =
+        host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+        || host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+        || host.Equals("::1", StringComparison.OrdinalIgnoreCase);
+    var serverOrigin = preferBrowserOrigin ? browserOrigin : internalOrigin;
+
+    return new Dictionary<string, object?>
+    {
     ["issuer"] = issuer,
     // Browser-facing: these are the two the user's browser is redirected to.
     ["authorization_endpoint"] = $"{browserOrigin}/oauth2/v2.0/authorize",
     ["end_session_endpoint"] = $"{browserOrigin}/oauth2/v2.0/logout",
-    // Container-facing: these are called server-to-server over the docker network.
-    ["token_endpoint"] = $"{internalOrigin}/oauth2/v2.0/token",
-    ["jwks_uri"] = $"{internalOrigin}/discovery/v2.0/keys",
+    ["token_endpoint"] = $"{serverOrigin}/oauth2/v2.0/token",
+    ["jwks_uri"] = $"{serverOrigin}/discovery/v2.0/keys",
     ["response_modes_supported"] = new[] { "query", "fragment", "form_post" },
     ["response_types_supported"] = new[] { "code", "id_token", "code id_token", "id_token token" },
     ["grant_types_supported"] = new[] { "authorization_code", "refresh_token", "implicit" },
@@ -144,7 +155,8 @@ object Discovery() => new Dictionary<string, object?>
     {
         "sub", "oid", "tid", "name", "given_name", "family_name", "emails", "tfp", "iss", "iat", "exp", "aud", "nonce"
     }
-};
+    };
+}
 
 // Microsoft.Identity.Web reads client_info off the AUTHORIZE response to add the uid/utid claims
 // that MSAL keys its token cache on, and MSAL reads it again off the TOKEN response to store the
