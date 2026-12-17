@@ -25,6 +25,8 @@ The mock serves HTTPS with the stack's certificate from [`../certs/`](../certs/R
 
 Each frontend derives both its browser and its server-side URLs from one `AZURE_AD_B2C_INSTANCE`, `https://localhost:8443`. To make that work inside the frontend containers, [`../b2c-mock-forwarder/forwarder.mjs`](../b2c-mock-forwarder/forwarder.mjs) runs alongside each frontend and forwards the container's own `localhost:8443` to `b2c-mock:8443`. The frontends trust the stack's root CA through `TRUSTSTORE_EPR_LOCAL_ROOT_CA`; see the comment on their `command` in `compose.yml`.
 
+For **host** `npm run dev` (see `compose.host-npm-dev.yml`), there is no forwarder: the app calls `https://localhost:8443` directly. Set `TRUSTSTORE_EPR_LOCAL_ROOT_CA` to the base64-encoded [`../certs/https/epr-local-root-ca.crt`](../certs/https/epr-local-root-ca.crt) (the frontend repo's `npm run setup:tooling-stack-env` does this). Discovery requests received on `localhost` advertise token and JWKS URLs on `browserOrigin`, not `b2c-mock`.
+
 ## Settings
 
 Set in `compose.yml` as `B2CMock__*` environment variables:

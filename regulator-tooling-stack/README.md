@@ -43,6 +43,22 @@ docker compose down --volumes && docker compose up -d --wait
 
 The host ports are 3000, 4566, 6379, 7154, 8005, 8020, 8022, 8024, 8080, 8443 and 27017. Most are the same as in epr-local-environment and the root `compose.yml`, so run one stack at a time.
 
+With [`compose.host-npm-dev.yml`](compose.host-npm-dev.yml), WireMocks also publish **8003**, **8006** and **8007** (the epr-local-environment API ports). Do not run both stacks at once.
+
+### Host `npm run dev` behind the proxy
+
+To work on [waste-packaging-regulators-fe](https://github.com/DEFRA/waste-packaging-regulators-fe) from source while using this stack's WireMock seed data, B2C mock and case management — but still browse at **https://localhost:3000** like CDP:
+
+```sh
+docker compose -f compose.yml -f compose.host-npm-dev.yml up -d --wait
+```
+
+That skips the packaged `waste-packaging-regulators-fe` container and points `regulators-waste-proxy` at `http://host.docker.internal:3010/` (override with `TOOLING_STACK_HOST_FE_PORT`).
+
+In the frontend clone, run `npm run dev:tooling-stack` (writes `.env` with API URLs and `TRUSTSTORE_EPR_LOCAL_ROOT_CA` for the mock B2C cert), or copy `.env.tooling-stack.example` to `.env` and run `npm run setup:tooling-stack-env` then `npm run dev`. Open <https://localhost:3000/certificates-of-compliance/> and sign in via the mock at <https://localhost:8443>.
+
+After changing `b2c-mock/Program.cs`, rebuild the mock: `docker compose build b2c-mock && docker compose up -d b2c-mock`.
+
 [Dozzle](https://dozzle.dev/) at <http://localhost:8080> shows the live logs of this stack's containers.
 
 Each service image is pulled on every `up`. To pin a tag, set its variable in the environment or in a `.env` file here, for example `WASTE_PACKAGING_REGULATORS_FE=0.193.0`. The variables are named as in epr-local-environment: `WASTE_PACKAGING_REGULATORS_FE`, `WASTE_REGULATOR_DASHBOARD_FE`, `REGULATORS_WASTE_PROXY`, `WASTE_REGULATOR_CASE_MANAGEMENT`, `WASTE_CASE_INTAKE_PROCESSOR`, `WASTE_REGULATOR_TEST_STUB`.
@@ -70,7 +86,7 @@ Every `up` creates the cases through intake, as in CDP, then assigns, accepts an
 
 England has 30 cases on each case-management tab for each of direct producers and compliance schemes: Unassigned, Assigned to me (as Regulator Admin England) and Completed, so each tab has a second page. Wales has a direct producer's case and Scotland a compliance scheme's. Northern Ireland has one organisation that hasn't submitted.
 
-The waste-obligations stub filters its lists by the `country` the frontend sends for the signed-in regulator's nation, and ignores every other query parameter. Accepting or cancelling a declaration there doesn't change what it returns. Case management keeps the cases' state.
+The waste-obligations stub filters its lists by the `country` the frontend sends for the signed-in regulator's nation, and ignores every other query parameter, except England search (`status=Submitted,Accepted,Cancelled`), which also returns 100001's cancelled declaration. Accepting or cancelling a declaration there doesn't change what it returns. Case management keeps the cases' state.
 
 ## Checking the services directly
 
