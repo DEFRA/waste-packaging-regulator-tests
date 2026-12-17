@@ -57,6 +57,25 @@ test.describe('List cases (GET /cases)', () => {
     expect((await response.json()).title).toBe('Page out of range')
   })
 
+  test('rejects an unknown assignedTo with 400', async ({ api }) => {
+    const response = await api.listCases({ assignedTo: 'everyone' })
+
+    expect(response.status()).toBe(400)
+    expect((await response.json()).title).toBe('Bad Request')
+  })
+
+  test('rejects assignedTo=self without a caller user id with 400', async ({
+    api
+  }) => {
+    const response = await api.listCases(
+      { assignedTo: 'self' },
+      { user: { ...caseworker, id: null } }
+    )
+
+    expect(response.status()).toBe(400)
+    expect((await response.json()).title).toBe('Invalid request')
+  })
+
   test.describe('filters', () => {
     test.skip(sharedEnvironment, CHANGES_SHARED_DATA)
 
@@ -97,7 +116,9 @@ test.describe('List cases (GET /cases)', () => {
       expect(concludedOnly.items.map((i) => i.id)).toEqual([accepted.id])
     })
 
-    test('by assigneeId and unassigned', async ({ api }) => {
+    test('by assignedTo, relative to the caller, repeated to match any of several', async ({
+      api
+    }) => {
       const mine = await api.createCase({ orgId })
       const theirs = await api.createCase({ orgId })
       const nobodys = await api.createCase({ orgId })
@@ -107,25 +128,29 @@ test.describe('List cases (GET /cases)', () => {
         assigneeId: otherCaseworker.id
       })
 
-      const assignedToMe = await (
-        await api.listCases({ orgId, assigneeId: caseworker.id })
+      const self = await (
+        await api.listCases({ orgId, assignedTo: 'self' })
       ).json()
-      const unassigned = await (
-        await api.listCases({ orgId, unassigned: true })
+      const others = await (
+        await api.listCases({ orgId, assignedTo: 'others' })
       ).json()
-      const mineOrUnassigned = await (
-        await api.listCases({
-          orgId,
-          assigneeId: caseworker.id,
-          unassigned: true
-        })
+      const nobody = await (
+        await api.listCases({ orgId, assignedTo: 'nobody' })
+      ).json()
+      const selfOrNobody = await (
+        await api.listCases(
+          new URLSearchParams([
+            ['orgId', orgId],
+            ['assignedTo', 'self'],
+            ['assignedTo', 'nobody']
+          ])
+        )
       ).json()
 
-      expect(assignedToMe.items.map((i) => i.id)).toEqual([mine.id])
-      expect(unassigned.items.map((i) => i.id)).toEqual([nobodys.id])
-      expect(mineOrUnassigned.items.map((i) => i.id).sort()).toEqual(
-        [mine.id, nobodys.id].sort()
-      )
+      expect(self.items.map((i) => i.id)).toEqual([mine.id])
+      expect(others.items.map((i) => i.id)).toEqual([theirs.id])
+      expect(nobody.items.map((i) => i.id)).toEqual([nobodys.id])
+      expect(selfOrNobody.items.map((i) => i.id)).toEqual([nobodys.id, mine.id])
     })
 
     test('by producerType, repeated to match any of several', async ({
