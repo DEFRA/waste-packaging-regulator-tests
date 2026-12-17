@@ -14,7 +14,9 @@ const groups = [
   { type: 'producer', outcome: 'assigned', count: 30 },
   { type: 'scheme', outcome: 'assigned', count: 30 },
   { type: 'producer', outcome: 'unassigned', count: 29 },
-  { type: 'scheme', outcome: 'unassigned', count: 29 }
+  { type: 'scheme', outcome: 'unassigned', count: 29 },
+  { type: 'producer', outcome: 'assigned-to-colleague', count: 30 },
+  { type: 'scheme', outcome: 'assigned-to-colleague', count: 30 }
 ]
 const firstReference = 100006
 const firstSubmitted = Date.parse('2026-11-04T09:00:00Z')
@@ -26,6 +28,15 @@ export const regulator = {
   id: 'eb8d75a1-eca8-4433-aeb4-95b5d6df3afa',
   email: 'regulator-admin-england@epr-local.test',
   name: 'Regulator Admin England'
+}
+
+// The B2C mock's Regulator Basic England, who is assigned the
+// assigned-to-colleague cases, so they're on Regulator Admin England's
+// Assigned to team tab.
+export const colleague = {
+  id: '3d3e1599-a6a6-4737-a77e-c34bc03c9efc',
+  email: 'regulator-basic-england@epr-local.test',
+  name: 'Regulator Basic England'
 }
 
 // The frontend's cancellation reasons that apply to each type, used in turn.
@@ -64,8 +75,8 @@ function objectId(reference, what) {
 }
 
 // Each case: its organisation's reference, type and ids, when its declaration
-// was submitted, and its outcome (accepted, cancelled, assigned or
-// unassigned), with the reason if it's cancelled.
+// was submitted, and its outcome (accepted, cancelled, assigned, unassigned
+// or assigned-to-colleague), with the reason if it's cancelled.
 export function cases() {
   const all = []
   const cancelled = { producer: 0, scheme: 0 }
