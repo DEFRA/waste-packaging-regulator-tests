@@ -4,7 +4,7 @@ Cases for the stack, created the way CDP creates them. On every `up`, the `seed-
 
 Each event is the `submission.created` event Waste Obligations sends for a submitted declaration. A hand-written one is named after the declaration id, and a generated one after the organisation's reference.
 
-Once those are published, the `seed-case-progress` service runs `progress.mjs`. It waits for intake to create England's bulk cases, listed in [`cases.mjs`](cases.mjs), then, through case management's API as Regulator Admin England, assigns them to that user, except the ones meant to stay unassigned, and accepts or cancels the ones meant to be completed. A case that's already assigned or completed is left alone.
+Once those are published, the `seed-case-progress` service runs `progress.mjs`. It waits for intake to create England's bulk cases, listed in [`cases.mjs`](cases.mjs), then, through case management's API, assigns the ones meant for a colleague to Regulator Basic England as that user, and as Regulator Admin England assigns the rest to that user, except the ones meant to stay unassigned, and accepts or cancels the ones meant to be completed. A case that's already assigned or completed is left alone.
 
 ## The dataset
 
@@ -18,7 +18,7 @@ The same ids run through the events here, the [WireMock stubs](../wiremock/READM
 | Compliance scheme | Scotland         | `e6e054d7-46fe-499c-ac1d-114d852df7d5` | `d2033ba312a9d002c72cb7a0` | 100004    | 00000004        |
 | Direct producer   | Northern Ireland | `839e70a3-f6e6-45ff-9460-6d7374d62381` | none: hasn't submitted     | 100005    | 00000005        |
 
-England also has 178 organisations that each submitted one declaration, named after their reference, such as `Example Producer England 100006 Ltd` and `Example Compliance Scheme England 100021`. The Companies House number is the reference's last digits, padded to eight. Their cases are:
+England also has 238 organisations that each submitted one declaration, named after their reference, such as `Example Producer England 100006 Ltd` and `Example Compliance Scheme England 100021`. The Companies House number is the reference's last digits, padded to eight. Their cases are:
 
 | References      | Type              | Case                                |
 | --------------- | ----------------- | ----------------------------------- |
@@ -30,6 +30,10 @@ England also has 178 organisations that each submitted one declaration, named af
 | 100096 – 100125 | Compliance scheme | Assigned to Regulator Admin England |
 | 100126 – 100154 | Direct producer   | Unassigned, as are 100001's         |
 | 100155 – 100183 | Compliance scheme | Unassigned, as are 100002's         |
+| 100184 – 100213 | Direct producer   | Assigned to Regulator Basic England |
+| 100214 – 100243 | Compliance scheme | Assigned to Regulator Basic England |
+
+Signed in as Regulator Admin England, Regulator Basic England's cases are on the Assigned to team tab, and the other way round.
 
 The accepted and cancelled cases were also assigned to Regulator Admin England first, so the Completed tab shows who actioned them.
 
@@ -41,7 +45,7 @@ Declaration ids are 24-character hex ObjectIds, as Waste Obligations issues them
 
 ## The generated organisations
 
-The 178 organisations are listed in [`cases.mjs`](cases.mjs), with how far each case goes, but their stubs and events aren't committed. On every `up`, before the WireMocks start, the `seed-generate` service runs [`generate.mjs`](generate.mjs), which writes them into the stack's `generated-*` volumes: their stubs, mounted as each WireMock's `mappings/generated/`, and their events, mounted as `events/generated/` here. Those folders are in git only as mount points, each with just a `.gitignore`. `progress.mjs` reads `cases.mjs` too, so the two always agree.
+The 238 organisations are listed in [`cases.mjs`](cases.mjs), with how far each case goes, but their stubs and events aren't committed. On every `up`, before the WireMocks start, the `seed-generate` service runs [`generate.mjs`](generate.mjs), which writes them into the stack's `generated-*` volumes: their stubs, mounted as each WireMock's `mappings/generated/`, and their events, mounted as `events/generated/` here. Those folders are in git only as mount points, each with just a `.gitignore`. `progress.mjs` reads `cases.mjs` too, so the two always agree.
 
 Each organisation is a copy of the hand-written England direct producer or compliance scheme (100001 and 100002), so a change to those stubs carries over. Ids come from the reference, so every run writes the same ids.
 

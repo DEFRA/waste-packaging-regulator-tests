@@ -1,14 +1,15 @@
 // Moves seeded cases on from Submitted, as a caseworker in the frontend would.
 //
-// Takes England's bulk cases from cases.mjs: all but the unassigned ones are
-// assigned to Regulator Admin England, and then the accepted and cancelled ones
+// Takes England's bulk cases from cases.mjs: the assigned-to-colleague ones
+// are assigned to Regulator Basic England, all but the unassigned ones of the
+// rest to Regulator Admin England, and then the accepted and cancelled ones
 // are accepted or cancelled. Waits for intake to have created every one of
 // those cases first. A case already assigned or completed is left as it is,
 // so running again changes nothing.
 /* eslint-disable no-console -- CLI output */
 
 import { setTimeout as sleep } from 'node:timers/promises'
-import { cases as seededCases, regulator as assignee } from './cases.mjs'
+import { cases as seededCases, colleague, regulator } from './cases.mjs'
 
 const baseUrl = 'http://waste-regulator-case-management:8085'
 const waitMs = 300_000
@@ -21,27 +22,29 @@ const progress = {
   assign: declarations('assigned', 'accepted', 'cancelled').map(
     (c) => c.declarationId
   ),
+  assignToColleague: declarations('assigned-to-colleague').map(
+    (c) => c.declarationId
+  ),
   accept: declarations('accepted').map((c) => c.declarationId),
   cancel: declarations('cancelled')
 }
 const wanted = new Set([
   ...progress.assign,
+  ...progress.assignToColleague,
   ...progress.accept,
   ...progress.cancel.map(({ declarationId }) => declarationId)
 ])
 
-const headers = {
-  'content-type': 'application/json',
-  'x-cdp-client-id': 'frontend',
-  'x-cdp-auth-key': 'local-case-management-frontend-key',
-  'x-cdp-user-id': assignee.id,
-  'x-cdp-user-nation': 'ENGLAND'
-}
-
-async function call(method, path, body) {
+async function call(user, method, path, body) {
   const response = await fetch(baseUrl + path, {
     method,
-    headers,
+    headers: {
+      'content-type': 'application/json',
+      'x-cdp-client-id': 'frontend',
+      'x-cdp-auth-key': 'local-case-management-frontend-key',
+      'x-cdp-user-id': user.id,
+      'x-cdp-user-nation': 'ENGLAND'
+    },
     body: body === undefined ? undefined : JSON.stringify(body)
   })
   if (!response.ok) {
@@ -55,7 +58,11 @@ async function call(method, path, body) {
 async function casesByDeclaration() {
   const found = new Map()
   for (let page = 1; ; page++) {
-    const listing = await call('GET', `/cases?pageSize=100&page=${page}`)
+    const listing = await call(
+      regulator,
+      'GET',
+      `/cases?pageSize=100&page=${page}`
+    )
     for (const item of listing.items) {
       found.set(item.sourceSystemId, item)
     }
@@ -82,34 +89,39 @@ for (;;) {
   await sleep(2000)
 }
 
-const toAssign = progress.assign
-  .map((id) => cases.get(id))
-  .filter((c) => !c.isTerminal && !c.assignedToId)
-  .map((c) => c.id)
-for (let start = 0; start < toAssign.length; start += maxBulkAssign) {
-  await call('POST', '/cases/assign', {
-    caseIds: toAssign.slice(start, start + maxBulkAssign),
-    assigneeId: assignee.id,
-    assigneeName: assignee.name,
-    actorName: assignee.name,
-    onlyIfUnassigned: true
-  })
+async function assignToSelf(assignee, declarationIds) {
+  const toAssign = declarationIds
+    .map((id) => cases.get(id))
+    .filter((c) => !c.isTerminal && !c.assignedToId)
+    .map((c) => c.id)
+  for (let start = 0; start < toAssign.length; start += maxBulkAssign) {
+    await call(assignee, 'POST', '/cases/assign', {
+      caseIds: toAssign.slice(start, start + maxBulkAssign),
+      assigneeId: assignee.id,
+      assigneeName: assignee.name,
+      actorName: assignee.name,
+      onlyIfUnassigned: true
+    })
+  }
+  console.log(`Assigned ${toAssign.length} cases to ${assignee.name}`)
 }
-console.log(`Assigned ${toAssign.length} cases to ${assignee.name}`)
 
-const actor = { actorName: assignee.name, actorEmail: assignee.email }
+await assignToSelf(regulator, progress.assign)
+await assignToSelf(colleague, progress.assignToColleague)
+
+const actor = { actorName: regulator.name, actorEmail: regulator.email }
 let completed = 0
 for (const id of progress.accept) {
   const c = cases.get(id)
   if (!c.isTerminal) {
-    await call('POST', `/cases/${c.id}/actions/accept`, actor)
+    await call(regulator, 'POST', `/cases/${c.id}/actions/accept`, actor)
     completed++
   }
 }
 for (const { declarationId, reason } of progress.cancel) {
   const c = cases.get(declarationId)
   if (!c.isTerminal) {
-    await call('POST', `/cases/${c.id}/actions/cancel`, {
+    await call(regulator, 'POST', `/cases/${c.id}/actions/cancel`, {
       decision: { reason },
       ...actor
     })
