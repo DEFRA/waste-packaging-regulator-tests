@@ -144,21 +144,21 @@ export class CaseManagementApi {
     return response.json()
   }
 
-  // Submits a case and assigns it to `user`: only a case's assignee can
-  // apply an action to it. Returns the case as the assign response gives it.
+  // Submits a case and assigns it to the user, who is then the only one
+  // allowed to apply an action to it.
   async createAssignedCase(overrides = {}, { user = caseworker } = {}) {
     const created = await this.createCase(overrides)
     const response = await this.assignCases(
       { caseIds: [created.id], assigneeId: user.id, assigneeName: user.name },
       { user }
     )
-    const body = response.ok() ? await response.json() : null
-    if (body?.assigned?.length !== 1) {
+    const text = await response.text()
+    if (!response.ok() || JSON.parse(text).assigned?.length !== 1) {
       throw new Error(
-        `Assigning case ${created.id} returned ${response.status()}: ${await response.text()}`
+        `Assigning case ${created.id} returned ${response.status()}: ${text}`
       )
     }
-    return body.assigned[0]
+    return created
   }
 
   getCase(id, { user = caseworker, headers = caseworkerHeaders(user) } = {}) {

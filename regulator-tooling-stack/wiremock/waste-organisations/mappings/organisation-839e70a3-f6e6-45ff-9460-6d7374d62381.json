@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/organisations/839e70a3-f6e6-45ff-9460-6d7374d62381",
+    "headers": {
+      "Authorization": {
+        "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "839e70a3-f6e6-45ff-9460-6d7374d62381",
+      "name": "Example Producer Northern Ireland Ltd",
+      "tradingName": null,
+      "businessCountry": "GB-NIR",
+      "companiesHouseNumber": "00000005",
+      "address": {
+        "addressLine1": "5 Example Street",
+        "postcode": "AA1 1AA",
+        "country": "GB-NIR"
+      },
+      "registrations": [
+        {
+          "created": "2026-03-31T00:00:00+00:00",
+          "updated": "2026-03-31T00:00:00+00:00",
+          "status": "REGISTERED",
+          "type": "DIRECT_PRODUCER",
+          "registrationYear": 2026
+        }
+      ]
+    }
+  }
+}

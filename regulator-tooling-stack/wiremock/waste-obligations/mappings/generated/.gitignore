@@ -1,0 +1,4 @@
+# Filled by the seed-generate service from a volume: see regulator-tooling-stack/seed/README.md.
+# The folder is kept only as the mount point.
+*
+!.gitignore

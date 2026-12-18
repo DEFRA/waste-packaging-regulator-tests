@@ -1,0 +1,528 @@
+# The regulator-tooling team's CDP services, run together locally, with every other team's service and Azure mocked at the
+# network edge. See README.md.
+name: regulator-tooling-stack
+
+services:
+  ################################################################################
+  # Infrastructure
+
+  mongodb:
+    image: mongo:7.0.24
+    # A replica set: case management writes in transactions.
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - 27017:27017
+    volumes:
+      - mongodb-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}).ok }",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 1s
+
+  floci:
+    image: floci/floci:2.4.0@sha256:5ee85db604c4aa74ac76e07ea5cc83086f37bb472bf3dbb97e34019e48efae9c
+    ports:
+      - 4566:4566
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 1s
+
+  floci-init:
+    image: amazon/aws-cli:2.39.6@sha256:eccdb3ec77e159d43ca6a750a70738c546883138be7f094498294a1477ec7e42
+    entrypoint: ["/bin/sh", "/floci/init.sh"]
+    depends_on:
+      floci:
+        condition: service_healthy
+    env_file:
+      - cdp/aws.env
+    environment:
+      AWS_ENDPOINT_URL: http://floci:4566
+    volumes:
+      - ./floci/init.sh:/floci/init.sh:ro
+
+  redis:
+    image: redis/redis-stack:7.4.0-v8@sha256:5d5154123426693540ea6c1d9e638eae2bf2024879c839db6fcfdd7717e817c7
+    ports:
+      - 6379:6379
+      - 8005:8001 # RedisInsight: http://localhost:8005/redis-stack/browser
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+
+  # Live logs for this stack's containers: http://localhost:8080
+  dozzle:
+    image: amir20/dozzle:v11.6.2@sha256:eb26b30adc2284e7b1a0ba2aeda78b1665c5271942c4b00c9d68e5a313ea4ac9
+    ports:
+      - 8080:8080
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      DOZZLE_FILTER: label=com.docker.compose.project=regulator-tooling-stack
+      DOZZLE_NO_ANALYTICS: "true"
+    healthcheck:
+      test: ["CMD", "/dozzle", "healthcheck"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+
+  ################################################################################
+  # Other teams' services, mocked
+
+  # Azure AD B2C, copied from epr-local-environment: a sign-in picker at https://localhost:8443 listing
+  # b2c-mock/users.json, issuing RS256-signed tokens.
+  b2c-mock:
+    pull_policy: build
+    build: ./b2c-mock
+    environment:
+      ASPNETCORE_URLS: http://+:8080;https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/aspnetapp.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: password
+      # Containers reach the mock by service name; the browser reaches the published port.
+      B2CMock__InternalOrigin: https://b2c-mock:8443
+      B2CMock__BrowserOrigin: https://localhost:8443
+      B2CMock__TenantId: 8a3f509a-c892-4bec-bfe9-d5f5cf251813
+      B2CMock__Policy: B2C_1A_EPR_SignUpSignIn
+      # Set to a userId from b2c-mock/users.json to skip the sign-in picker.
+      B2CMock__AutoSelectUserId: ${B2CMOCK_AUTO_SELECT_USER_ID:-}
+    ports:
+      - 8443:8443
+    volumes:
+      - ./certs/https:/https:ro
+      # Mounted so the user list can be edited with a restart, not a rebuild.
+      - ./b2c-mock/users.json:/app/users.json:ro
+      - ./b2c-mock/clients.json:/app/clients.json:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 1s
+
+  # The EPR Account API (epr-backend-account-microservice, Azure): who each signed-in user is, and organisations'
+  # contacts.
+  account-api-wiremock:
+    image: wiremock/wiremock:3.13.2-3
+    command: ["--port=8080", "--disable-banner"]
+    networks:
+      default:
+        aliases:
+          - epr-backend-account-microservice
+    depends_on:
+      seed-generate:
+        condition: service_completed_successfully
+    volumes:
+      - ./wiremock/account-api:/home/wiremock:ro
+      - generated-account-api:/home/wiremock/mappings/generated:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 3s
+      start_period: 5s
+      retries: 20
+
+  waste-organisations-wiremock:
+    image: wiremock/wiremock:3.13.2-3
+    command: ["--port=8080", "--disable-banner"]
+    networks:
+      default:
+        aliases:
+          - waste-organisations
+    depends_on:
+      seed-generate:
+        condition: service_completed_successfully
+    volumes:
+      - ./wiremock/waste-organisations:/home/wiremock:ro
+      - generated-waste-organisations:/home/wiremock/mappings/generated:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 3s
+      start_period: 5s
+      retries: 20
+
+  # epr-regulator-service (Azure), which the dashboard links to: a placeholder page at https://localhost:7154.
+  epr-regulator-service-wiremock:
+    image: wiremock/wiremock:3.13.2-3
+    command:
+      - --port=8080
+      - --https-port=8081
+      - --https-keystore=/https/aspnetapp.pfx
+      - --keystore-type=PKCS12
+      - --keystore-password=password
+      - --key-manager-password=password
+      - --disable-banner
+    ports:
+      - 7154:8081
+    volumes:
+      - ./wiremock/epr-regulator-service:/home/wiremock:ro
+      - ./certs/https:/https:ro
+
+  # Waste Obligations. HTTPS on 8081 for the intake processor, which only sends credentials over TLS; the alias
+  # matches the name on the certificate.
+  waste-obligations-wiremock:
+    image: wiremock/wiremock:3.13.2-3
+    command:
+      - --port=8080
+      - --https-port=8081
+      - --https-keystore=/https/aspnetapp.pfx
+      - --keystore-type=PKCS12
+      - --keystore-password=password
+      - --key-manager-password=password
+      - --disable-banner
+    networks:
+      default:
+        aliases:
+          - waste-obligations
+    depends_on:
+      seed-generate:
+        condition: service_completed_successfully
+    volumes:
+      - ./wiremock/waste-obligations:/home/wiremock:ro
+      - generated-waste-obligations:/home/wiremock/mappings/generated:ro
+      - ./certs/https:/https:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 3s
+      start_period: 5s
+      retries: 20
+
+  ################################################################################
+  # Regulator tooling services
+
+  waste-regulator-case-management:
+    image: defradigital/waste-regulator-case-management:${WASTE_REGULATOR_CASE_MANAGEMENT:-latest}
+    pull_policy: always
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      floci-init:
+        condition: service_completed_successfully
+    env_file:
+      - cdp/aws.env
+      - cdp/dotnet-service.env
+    environment:
+      # HTTPS on 8086 for the intake processor, which only sends credentials over TLS.
+      ASPNETCORE_URLS: http://+:8085;https://+:8086
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/aspnetapp.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: password
+      Mongo__DatabaseUri: mongodb://mongodb:27017/?replicaSet=rs0&directConnection=true
+      Mongo__DatabaseName: waste-regulator-case-management
+      # With the keys set every caller must send its key, as in CDP.
+      AUTH_SHARED_SECRET__MANAGEMENT_FE: local-case-management-frontend-key
+      AUTH_SHARED_SECRET__CASE_INTAKE: local-case-management-intake-key
+      AnalyticsAuditEventProcessor__ProcessingEnabled: true
+      AnalyticsAuditEventProcessor__TopicArn: arn:aws:sns:eu-west-2:000000000000:waste_regulator_case_management_analytics_events
+      AnalyticsAuditEventProcessor__PollIntervalSeconds: 1
+      CaseCompletionEventProcessor__ProcessingEnabled: true
+      CaseCompletionEventProcessor__TopicArn: arn:aws:sns:eu-west-2:000000000000:waste_regulator_case_management_completion_events
+      CaseCompletionEventProcessor__PollIntervalSeconds: 1
+    volumes:
+      - ./certs/https:/https:ro
+    ports:
+      - 8020:8085
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 1s
+
+  waste-case-intake-processor:
+    image: defradigital/waste-case-intake-processor:${WASTE_CASE_INTAKE_PROCESSOR:-latest}
+    pull_policy: always
+    user: "0" # root, so init-container.sh can trust the local root CA
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      floci-init:
+        condition: service_completed_successfully
+      waste-obligations-wiremock:
+        condition: service_healthy
+      waste-regulator-case-management:
+        condition: service_healthy
+    env_file:
+      - cdp/aws.env
+      - cdp/dotnet-service.env
+    environment:
+      ASPNETCORE_URLS: http://+:8085
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+      Mongo__DatabaseUri: mongodb://mongodb:27017/?replicaSet=rs0&directConnection=true
+      Mongo__DatabaseName: waste-case-intake-processor
+      IntakeEventConsumer__ProcessingEnabled: true
+      IntakeEventConsumer__QueueUrl: http://floci:4566/000000000000/waste_case_intake_csoc_analytics_events_queue
+      IntakeEventConsumer__WaitTimeSeconds: 1
+      IntakeEventConsumer__PollIntervalSeconds: 1
+      WasteObligations__BaseAddress: https://waste-obligations:8081/
+      WasteObligations__ClientId: waste-case-intake-processor
+      WasteObligations__ClientSecret: waste-case-intake-processor-pwd
+      CaseManagement__BaseUrl: https://waste-regulator-case-management:8086/
+      CaseManagement__ClientId: case-intake-processor
+      CaseManagement__AuthKey: local-case-management-intake-key
+      AdminEndpoints__Enabled: true
+      # No '-' in the client name: init-container.sh's sh drops such variable names.
+      Acl__Clients__LocalAdmin__Type: ApiKey
+      Acl__Clients__LocalAdmin__Secret: local-admin-pwd
+      Acl__Clients__LocalAdmin__Scopes__0: admin:run
+      Acl__Clients__LocalAdmin__Scopes__1: admin:read
+    volumes:
+      - ./certs/https:/https:ro
+      - ./certs/init-container.sh:/init-container.sh:ro
+    entrypoint: ["/init-container.sh"]
+    command: ["dotnet", "WasteCaseIntakeProcessor.dll"]
+    ports:
+      - 8022:8085
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 1s
+
+  waste-regulator-test-stub:
+    image: defradigital/waste-regulator-test-stub:${WASTE_REGULATOR_TEST_STUB:-latest}
+    pull_policy: always
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      floci-init:
+        condition: service_completed_successfully
+    env_file:
+      - cdp/aws.env
+      - cdp/dotnet-service.env
+    environment:
+      ASPNETCORE_URLS: http://+:8085
+      Mongo__DatabaseUri: mongodb://mongodb:27017/?replicaSet=rs0&directConnection=true
+      Mongo__DatabaseName: waste-regulator-test-stub
+      CompletionEventConsumer__ProcessingEnabled: true
+      CompletionEventConsumer__QueueUrl: http://floci:4566/000000000000/waste_regulator_test_stub_completion_events_queue
+    ports:
+      - 8024:8085
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 1s
+
+  waste-packaging-regulators-fe:
+    image: defradigital/waste-packaging-regulators-fe:${WASTE_PACKAGING_REGULATORS_FE:-latest}
+    pull_policy: always
+    depends_on:
+      redis:
+        condition: service_healthy
+      b2c-mock:
+        condition: service_healthy
+      account-api-wiremock:
+        condition: service_healthy
+      waste-obligations-wiremock:
+        condition: service_healthy
+      waste-organisations-wiremock:
+        condition: service_healthy
+      waste-regulator-case-management:
+        condition: service_healthy
+    env_file:
+      - cdp/aws.env
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      # Both default to on outside production; off, the frontend makes its HTTP calls to the stack.
+      MOCK_API: false
+      MOCK_AUTH: false
+      REDIS_HOST: redis
+      REDIS_TLS: false
+      USE_SINGLE_INSTANCE_CACHE: true
+      AZURE_AD_B2C_INSTANCE: https://localhost:8443
+      AZURE_AD_B2C_DOMAIN: AZDCUSPOC2.onmicrosoft.com
+      AZURE_AD_B2C_USER_FLOW: B2C_1A_EPR_SignUpSignIn
+      # The mock checks neither, but sign-in is disabled without them.
+      AZURE_AD_B2C_CLIENT_ID: b2c-mock-waste-packaging-regulators-fe
+      AZURE_AD_B2C_CLIENT_SECRET: mock-client-secret
+      AZURE_AD_B2C_REDIRECT_URI: https://localhost:3000/certificates-of-compliance/signin-oidc
+      AZURE_AD_B2C_POST_LOGOUT_REDIRECT_PATH: https://localhost:3000/certificates-of-compliance/signed-out
+      AUTH_COOKIE_PASSWORD: secret-password-must-be-at-least-32-characters-long
+      AUTH_COOKIE_SECURE: true
+      SESSION_COOKIE_PASSWORD: the-password-must-be-at-least-32-characters-long
+      SESSION_COOKIE_SECURE: true
+      ACCOUNT_API_BASE_URL: http://epr-backend-account-microservice:8080
+      # The Account API has no auth of its own; in Azure it sits behind a gateway.
+      ACCOUNT_API_AUTH_MODE: none
+      WASTE_OBLIGATIONS_API_BASE_URL: http://waste-obligations:8080
+      WASTE_OBLIGATIONS_API_CLIENT_ID: waste-packaging-regulators-fe
+      WASTE_OBLIGATIONS_API_CLIENT_SECRET: waste-packaging-regulators-fe-pwd
+      WASTE_ORGANISATIONS_API_BASE_URL: http://waste-organisations:8080
+      WASTE_ORGANISATIONS_API_CLIENT_ID: waste-packaging-regulators-fe
+      WASTE_ORGANISATIONS_API_CLIENT_SECRET: waste-packaging-regulators-fe-pwd
+      CASE_MANAGEMENT_ENABLED: true
+      CASE_MANAGEMENT_API_BASE_URL: http://waste-regulator-case-management:8085
+      CASE_MANAGEMENT_API_AUTH_KEY: local-case-management-frontend-key
+    volumes:
+      - ./certs/https/epr-local-root-ca.crt:/certs/epr-local-root-ca.crt:ro
+      - ./b2c-mock-forwarder/forwarder.mjs:/b2c-mock-forwarder.mjs:ro
+    # The frontend reaches b2c-mock through the forwarder (see its header). @defra/hapi-secure-context builds its
+    # trust store from TRUSTSTORE_* variables, not NODE_EXTRA_CA_CERTS, so the local root CA goes in that way.
+    command:
+      - sh
+      - -c
+      - export TRUSTSTORE_EPR_LOCAL_ROOT_CA=$$(base64 -w0 /certs/epr-local-root-ca.crt); node /b2c-mock-forwarder.mjs & exec node src
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect({host:'127.0.0.1', port:3000}).once('connect', () => process.exit(0)).once('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+      start_interval: 1s
+
+  waste-regulator-dashboard-fe:
+    image: defradigital/waste-regulator-dashboard-fe:${WASTE_REGULATOR_DASHBOARD_FE:-latest}
+    pull_policy: always
+    depends_on:
+      redis:
+        condition: service_healthy
+      b2c-mock:
+        condition: service_healthy
+      account-api-wiremock:
+        condition: service_healthy
+    env_file:
+      - cdp/aws.env
+    environment:
+      HOST: 0.0.0.0 # the image defaults to localhost, which the proxy can't reach
+      PORT: 7154
+      NODE_ENV: production
+      MOCK_API: false
+      MOCK_AUTH: false
+      REDIS_HOST: redis
+      REDIS_TLS: false
+      USE_SINGLE_INSTANCE_CACHE: true
+      AZURE_AD_B2C_INSTANCE: https://localhost:8443
+      AZURE_AD_B2C_DOMAIN: AZDCUSPOC2.onmicrosoft.com
+      AZURE_AD_B2C_USER_FLOW: B2C_1A_EPR_SignUpSignIn
+      AZURE_AD_B2C_CLIENT_ID: b2c-mock-waste-regulator-dashboard-fe
+      AZURE_AD_B2C_CLIENT_SECRET: mock-client-secret
+      AZURE_AD_B2C_REDIRECT_URI: https://localhost:3000/dashboard/signin-oidc
+      AZURE_AD_B2C_POST_LOGOUT_REDIRECT_PATH: https://localhost:3000/dashboard/signed-out
+      AUTH_COOKIE_PASSWORD: secret-password-must-be-at-least-32-characters-long
+      AUTH_COOKIE_SECURE: true
+      SESSION_COOKIE_PASSWORD: the-password-must-be-at-least-32-characters-long
+      SESSION_COOKIE_SECURE: true
+      FEATURE_CERTIFICATE_OF_COMPLIANCE: true
+      ACCOUNT_API_BASE_URL: http://epr-backend-account-microservice:8080
+      ACCOUNT_API_AUTH_MODE: none
+      REGULATOR_AZURE_BASE_URL: https://localhost:7154
+      CERTIFICATE_OF_COMPLIANCE_BASE_URL: https://localhost:3000
+    volumes:
+      - ./certs/https/epr-local-root-ca.crt:/certs/epr-local-root-ca.crt:ro
+      - ./b2c-mock-forwarder/forwarder.mjs:/b2c-mock-forwarder.mjs:ro
+    command:
+      - sh
+      - -c
+      - export TRUSTSTORE_EPR_LOCAL_ROOT_CA=$$(base64 -w0 /certs/epr-local-root-ca.crt); node /b2c-mock-forwarder.mjs & exec node src
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect({host:'127.0.0.1', port:7154}).once('connect', () => process.exit(0)).once('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+      start_interval: 1s
+
+  # Both frontends on one origin by path, as in CDP: https://localhost:3000/certificates-of-compliance/... and
+  # /dashboard/... (/ redirects to /dashboard).
+  regulators-waste-proxy:
+    image: defradigital/regulators-waste-proxy:${REGULATORS_WASTE_PROXY:-latest}
+    pull_policy: always
+    depends_on:
+      waste-packaging-regulators-fe:
+        condition: service_healthy
+      waste-regulator-dashboard-fe:
+        condition: service_healthy
+    ports:
+      - 3000:8081
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      AWS_EMF_ENABLED: false
+      # The proxy terminates TLS here; in CDP the platform does it.
+      ASPNETCORE_URLS: http://+:8080;https://+:8081
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/aspnetapp.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: password
+      # Clears the image's PORT so Kestrel uses the URLs above.
+      PORT: ""
+      ReverseProxy__Clusters__RegulatorsCertificatesOfCompliance__Destinations__Primary__Address: http://waste-packaging-regulators-fe:3000/
+      ReverseProxy__Clusters__RegulatorsWasteDashboard__Destinations__Primary__Address: http://waste-regulator-dashboard-fe:7154/
+    volumes:
+      - ./certs/https:/https:ro
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+      start_interval: 1s
+
+  ################################################################################
+  # Seed data
+
+  # Writes England's bulk organisations, as stubs and events, into the generated-* volumes: see seed/generate.mjs.
+  seed-generate:
+    image: node:22.13.1-alpine@sha256:e2b39f7b64281324929257d0f8004fb6cb4bf0fdfb9aa8cedb235a766aec31da
+    command: ["node", "/stack/seed/generate.mjs"]
+    volumes:
+      - ./seed:/stack/seed:ro
+      - ./wiremock:/stack/wiremock:ro
+      - generated-events:/stack/seed/events/generated
+      - generated-account-api:/stack/wiremock/account-api/mappings/generated
+      - generated-waste-obligations:/stack/wiremock/waste-obligations/mappings/generated
+      - generated-waste-organisations:/stack/wiremock/waste-organisations/mappings/generated
+
+  # Cases are created through intake, as in CDP: see seed/publish.sh.
+  seed-submitted-declarations:
+    image: amazon/aws-cli:2.39.6@sha256:eccdb3ec77e159d43ca6a750a70738c546883138be7f094498294a1477ec7e42
+    entrypoint: ["/bin/sh", "/seed/publish.sh"]
+    depends_on:
+      waste-case-intake-processor:
+        condition: service_healthy
+    env_file:
+      - cdp/aws.env
+    environment:
+      AWS_ENDPOINT_URL: http://floci:4566
+    volumes:
+      - ./seed:/seed:ro
+      - generated-events:/seed/events/generated:ro
+
+  # Assigns, accepts and cancels some of those cases through case management: see seed/progress.mjs.
+  seed-case-progress:
+    image: node:22.13.1-alpine@sha256:e2b39f7b64281324929257d0f8004fb6cb4bf0fdfb9aa8cedb235a766aec31da
+    command: ["node", "/seed/progress.mjs"]
+    depends_on:
+      seed-submitted-declarations:
+        condition: service_completed_successfully
+      waste-regulator-case-management:
+        condition: service_healthy
+    volumes:
+      - ./seed:/seed:ro
+
+volumes:
+  mongodb-data:
+  generated-events:
+  generated-account-api:
+  generated-waste-obligations:
+  generated-waste-organisations:

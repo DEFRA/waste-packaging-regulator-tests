@@ -1,0 +1,6 @@
+# Builds waste-packaging-regulators-fe from its sibling clone instead of pulling the published image. See README.md.
+services:
+  waste-packaging-regulators-fe:
+    image: local/waste-packaging-regulators-fe:dev
+    pull_policy: build
+    build: ../../waste-packaging-regulators-fe

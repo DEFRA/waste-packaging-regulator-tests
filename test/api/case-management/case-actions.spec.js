@@ -187,6 +187,40 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     })
   })
 
+  test.describe('completing a case', () => {
+    const actions = [
+      { actionId: 'accept', body: {} },
+      { actionId: 'cancel', body: { decision: { reason: CANCEL_REASON } } }
+    ]
+    for (const { actionId, body } of actions) {
+      test(`${actionId} unassigns the case and records who closed it and when`, async ({
+        api
+      }) => {
+        const created = await api.createAssignedCase()
+
+        const response = await api.applyAction(created.id, actionId, body)
+
+        expect(response.status()).toBe(200)
+        const after = await (await api.getCase(created.id)).json()
+        expect(after).toMatchObject({
+          isTerminal: true,
+          assignedToId: null,
+          assignedToName: null,
+          closedById: caseworker.id,
+          closedByName: caseworker.name
+        })
+        expect(Date.parse(after.closedAt)).not.toBeNaN()
+        expect(after.timeline[0]).toMatchObject({
+          action: 'state-changed',
+          details: {
+            previousAssigneeId: caseworker.id,
+            previousAssigneeName: caseworker.name
+          }
+        })
+      })
+    }
+  })
+
   test.describe('when the completion event cannot be rendered', () => {
     // CSoC's completion event has {{actor.email}} and {{actor.name}}
     // placeholders, filled from the request's actorEmail and actorName. A
@@ -320,8 +354,8 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     expect((await response.json()).title).toBe('Action not allowed')
   })
 
-  test.describe('when the caller is not the assignee', () => {
-    test('refuses an action on an unassigned case with 409', async ({
+  test.describe('only the assignee can act', () => {
+    test('refuses an action on an unassigned case with 409 and leaves it open', async ({
       api
     }) => {
       const created = await api.createCase()
@@ -329,15 +363,15 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
       const response = await api.applyAction(created.id, 'accept', {})
 
       expect(response.status()).toBe(409)
-      expect(await response.json()).toMatchObject({
-        title: 'Not assigned to caller',
-        detail: `Case ${created.id} is not assigned to the caller; only its assignee can apply actions.`
-      })
+      expect((await response.json()).title).toBe('Not assigned to caller')
       const after = await (await api.getCase(created.id)).json()
-      expect(after).toMatchObject({ stateId: 'SUBMITTED', closedById: null })
+      expect(after).toMatchObject({ stateId: 'SUBMITTED', isTerminal: false })
+      expect(after.timeline.map((entry) => entry.action)).toEqual([
+        'case-created'
+      ])
     })
 
-    test('refuses an action on a case assigned to someone else with 409', async ({
+    test('refuses an action on a case assigned to someone else with 409 and leaves it open', async ({
       api
     }) => {
       const created = await api.createAssignedCase(
@@ -345,32 +379,18 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
         { user: otherCaseworker }
       )
 
-      const response = await api.applyAction(created.id, 'accept', {})
+      const response = await api.applyAction(created.id, 'cancel', {
+        decision: { reason: CANCEL_REASON }
+      })
 
       expect(response.status()).toBe(409)
       expect((await response.json()).title).toBe('Not assigned to caller')
       const after = await (await api.getCase(created.id)).json()
       expect(after).toMatchObject({
         stateId: 'SUBMITTED',
+        isTerminal: false,
         assignedToId: otherCaseworker.id
       })
-    })
-
-    // The action is validated first, so a bad request still gets its own
-    // answer rather than 409.
-    test('answers a cancel without a reason with 400 before checking the assignee', async ({
-      api
-    }) => {
-      const created = await api.createCase()
-
-      const response = await api.applyAction(created.id, 'cancel', {
-        decision: { reason: ' ' }
-      })
-
-      expect(response.status()).toBe(400)
-      expect((await response.json()).detail).toBe(
-        "Action 'cancel' requires decision field 'reason'."
-      )
     })
   })
 

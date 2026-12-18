@@ -1,0 +1,34 @@
+# Run the stack for a host-side waste-packaging-regulators-fe (npm run dev) behind regulators-waste-proxy.
+#
+#   docker compose -f compose.yml -f compose.host-npm-dev.yml up -d --wait
+#
+# WireMocks publish 8003/8006/8007 (same as epr-local-environment). Do not run that stack at the same time.
+# The proxy forwards /certificates-of-compliance to http://host.docker.internal:${TOOLING_STACK_HOST_FE_PORT}.
+# Copy waste-packaging-regulators-fe/.env.tooling-stack.example to .env and npm run dev there.
+name: regulator-tooling-stack
+
+services:
+  waste-packaging-regulators-fe:
+    profiles:
+      - packaged-fe
+
+  account-api-wiremock:
+    ports:
+      - '8003:8080'
+
+  waste-organisations-wiremock:
+    ports:
+      - '8006:8080'
+
+  waste-obligations-wiremock:
+    ports:
+      - '8007:8080'
+
+  regulators-waste-proxy:
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    depends_on: !override
+      waste-regulator-dashboard-fe:
+        condition: service_healthy
+    environment:
+      ReverseProxy__Clusters__RegulatorsCertificatesOfCompliance__Destinations__Primary__Address: http://host.docker.internal:${TOOLING_STACK_HOST_FE_PORT:-3010}/

@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/users/user-organisations",
+    "queryParameters": {
+      "userId": {
+        "equalTo": "3d3e1599-a6a6-4737-a77e-c34bc03c9efc"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "user": {
+        "firstName": "Regulator Basic",
+        "lastName": "England",
+        "email": "regulator-basic-england@epr-local.test",
+        "telephone": "01234 000000",
+        "serviceRole": "Regulator Basic",
+        "serviceRoleId": 5,
+        "organisations": [
+          {
+            "name": "Environment Agency",
+            "nationId": 1
+          }
+        ]
+      }
+    }
+  }
+}

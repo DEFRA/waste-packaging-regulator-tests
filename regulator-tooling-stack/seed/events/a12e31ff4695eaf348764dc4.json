@@ -1,0 +1,13 @@
+{
+  "eventId": "58b03116-685b-4a5b-b152-670a5182e7d6",
+  "entity": "compliance_declaration",
+  "entityId": "cdec_a12e31ff4695eaf348764dc4",
+  "eventType": "submission.created",
+  "schemaVersion": "compliance_declaration_v1.0",
+  "version": 1,
+  "after": {
+    "organisation": {
+      "id": "6e8b9799-ba94-41b5-803c-aadca91d716a"
+    }
+  }
+}

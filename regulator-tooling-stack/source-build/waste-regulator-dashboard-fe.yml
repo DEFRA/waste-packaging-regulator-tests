@@ -1,0 +1,6 @@
+# Builds waste-regulator-dashboard-fe from its sibling clone instead of pulling the published image. See README.md.
+services:
+  waste-regulator-dashboard-fe:
+    image: local/waste-regulator-dashboard-fe:dev
+    pull_policy: build
+    build: ../../waste-regulator-dashboard-fe

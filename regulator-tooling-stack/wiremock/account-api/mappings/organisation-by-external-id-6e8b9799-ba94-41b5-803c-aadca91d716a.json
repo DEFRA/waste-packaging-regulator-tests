@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/organisations/organisations-by-externalIds",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.externalIds[?(@ == '6e8b9799-ba94-41b5-803c-aadca91d716a')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "organisations": [
+        {
+          "externalId": "6e8b9799-ba94-41b5-803c-aadca91d716a",
+          "name": "Example Producer Wales Ltd",
+          "referenceNumber": "100003",
+          "companiesHouseNumber": "00000003",
+          "isComplianceScheme": false
+        }
+      ],
+      "notFoundExternalIds": []
+    }
+  }
+}

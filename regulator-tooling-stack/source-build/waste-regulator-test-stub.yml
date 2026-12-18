@@ -1,0 +1,6 @@
+# Builds waste-regulator-test-stub from its sibling clone instead of pulling the published image. See README.md.
+services:
+  waste-regulator-test-stub:
+    image: local/waste-regulator-test-stub:dev
+    pull_policy: build
+    build: ../../waste-regulator-test-stub

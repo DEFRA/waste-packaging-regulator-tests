@@ -1,0 +1,6 @@
+# Builds waste-regulator-case-management from its sibling clone instead of pulling the published image. See README.md.
+services:
+  waste-regulator-case-management:
+    image: local/waste-regulator-case-management:dev
+    pull_policy: build
+    build: ../../waste-regulator-case-management

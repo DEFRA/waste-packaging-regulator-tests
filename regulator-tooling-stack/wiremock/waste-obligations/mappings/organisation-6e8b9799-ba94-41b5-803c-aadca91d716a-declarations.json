@@ -1,0 +1,154 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/organisations/6e8b9799-ba94-41b5-803c-aadca91d716a/compliance-declarations",
+    "headers": {
+      "Authorization": {
+        "or": [
+          {
+            "equalTo": "Basic d2FzdGUtY2FzZS1pbnRha2UtcHJvY2Vzc29yOndhc3RlLWNhc2UtaW50YWtlLXByb2Nlc3Nvci1wd2Q="
+          },
+          {
+            "equalTo": "Basic d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmU6d2FzdGUtcGFja2FnaW5nLXJlZ3VsYXRvcnMtZmUtcHdk"
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "complianceDeclarations": [
+        {
+          "id": "a12e31ff4695eaf348764dc4",
+          "version": 1,
+          "created": "2026-11-04T09:00:00+00:00",
+          "updated": "2026-11-04T09:00:00+00:00",
+          "status": "Submitted",
+          "organisation": {
+            "id": "6e8b9799-ba94-41b5-803c-aadca91d716a",
+            "registrationType": "DirectProducer",
+            "name": "Example Producer Wales Ltd",
+            "complianceSchemeName": null,
+            "schemeOperatorName": null,
+            "referenceNumber": "100003",
+            "address": {},
+            "businessCountry": "GB-WLS",
+            "regulator": "Natural Resources Wales",
+            "regulatorEmail": "regulator-wales@example.test",
+            "companiesHouseNumber": "00000003"
+          },
+          "obligationYear": 2026,
+          "obligations": [
+            {
+              "material": "Aluminium",
+              "recyclingTarget": 1,
+              "tonnages": {
+                "material": 215,
+                "awaitingAcceptance": 0,
+                "accepted": 215,
+                "outstanding": 0,
+                "obligated": 215
+              },
+              "status": "Met"
+            },
+            {
+              "material": "Paper",
+              "recyclingTarget": 1,
+              "tonnages": {
+                "material": 870,
+                "awaitingAcceptance": 0,
+                "accepted": 870,
+                "outstanding": 0,
+                "obligated": 870
+              },
+              "status": "Met"
+            },
+            {
+              "material": "Plastic",
+              "recyclingTarget": 1,
+              "tonnages": {
+                "material": 1740,
+                "awaitingAcceptance": 0,
+                "accepted": 1740,
+                "outstanding": 0,
+                "obligated": 1740
+              },
+              "status": "Met"
+            },
+            {
+              "material": "Steel",
+              "recyclingTarget": 1,
+              "tonnages": {
+                "material": 365,
+                "awaitingAcceptance": 0,
+                "accepted": 365,
+                "outstanding": 0,
+                "obligated": 365
+              },
+              "status": "Met"
+            },
+            {
+              "material": "Wood",
+              "recyclingTarget": 1,
+              "tonnages": {
+                "material": 80,
+                "awaitingAcceptance": 0,
+                "accepted": 80,
+                "outstanding": 0,
+                "obligated": 80
+              },
+              "status": "Met"
+            },
+            {
+              "material": "GlassRemelt",
+              "recyclingTarget": 1,
+              "tonnages": {
+                "material": 420,
+                "awaitingAcceptance": 0,
+                "accepted": 420,
+                "outstanding": 0,
+                "obligated": 420
+              },
+              "status": "Met"
+            },
+            {
+              "material": "Glass",
+              "recyclingTarget": 1,
+              "tonnages": {
+                "material": 220,
+                "awaitingAcceptance": 0,
+                "accepted": 220,
+                "outstanding": 0,
+                "obligated": 220
+              },
+              "status": "Met"
+            }
+          ],
+          "obligationStatus": "Met",
+          "obligationCoveragePercentage": 100,
+          "declarationText": {
+            "text": "I declare...",
+            "language": "en"
+          },
+          "submitterName": "Submitter Three",
+          "isRegulation43Compliant": true,
+          "audit": [
+            {
+              "action": "Submitted",
+              "timestamp": "2026-11-04T09:00:00+00:00",
+              "user": {
+                "id": "0fbd7447-62f2-40bf-b726-9916f8389f3b",
+                "email": "submitter-3@example.test",
+                "name": "Submitter Three"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
