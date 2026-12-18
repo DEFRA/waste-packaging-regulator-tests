@@ -12,8 +12,8 @@ The same ids run through the events here, the [WireMock stubs](../wiremock/READM
 
 | Type              | Nation           | Organisation id                        | Declaration id             | Reference | Companies House |
 | ----------------- | ---------------- | -------------------------------------- | -------------------------- | --------- | --------------- |
-| Direct producer   | England          | `b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84` | `648f9017b20bf2614cda0c30` | 100001    | 00000001        |
-| Compliance scheme | England          | `159410b3-f28a-4b38-8902-2a7b057b1621` | `e4d436ee305151187162e41a` | 100002    | 00000002        |
+| Direct producer   | England          | `b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84` | `648f9017b20bf2614cda0c30` (and cancelled `c4e11ed0b20bf2614cda0c29` for resubmit history) | 100001    | 00000001        |
+| Compliance scheme | England          | `159410b3-f28a-4b38-8902-2a7b057b1621` | `e4d436ee305151187162e41a` (and cancelled `d8e22af1b20bf2614cda0c31` for resubmit history) | 100002    | 00000002        |
 | Direct producer   | Wales            | `6e8b9799-ba94-41b5-803c-aadca91d716a` | `a12e31ff4695eaf348764dc4` | 100003    | 00000003        |
 | Compliance scheme | Scotland         | `e6e054d7-46fe-499c-ac1d-114d852df7d5` | `d2033ba312a9d002c72cb7a0` | 100004    | 00000004        |
 | Direct producer   | Northern Ireland | `839e70a3-f6e6-45ff-9460-6d7374d62381` | none: hasn't submitted     | 100005    | 00000005        |
@@ -24,14 +24,18 @@ England also has 178 organisations that each submitted one declaration, named af
 | --------------- | ----------------- | ----------------------------------- |
 | 100006 – 100020 | Direct producer   | Accepted                            |
 | 100021 – 100035 | Compliance scheme | Accepted                            |
-| 100036 – 100050 | Direct producer   | Cancelled                           |
-| 100051 – 100065 | Compliance scheme | Cancelled                           |
+| 100036 – 100050 | Direct producer   | Cancelled. **100036** is `CSoCCancelledAfterAcceptance` |
+| 100051 – 100065 | Compliance scheme | Cancelled. **100051** is `CSoCCancelledAfterAcceptance` |
 | 100066 – 100095 | Direct producer   | Assigned to Regulator Admin England |
 | 100096 – 100125 | Compliance scheme | Assigned to Regulator Admin England |
-| 100126 – 100154 | Direct producer   | Unassigned, as are 100001's         |
-| 100155 – 100183 | Compliance scheme | Unassigned, as are 100002's         |
+| 100126 – 100154 | Direct producer   | Unassigned, as are 100001's. **100126** is `CSoCCancelledAfterAcceptance` |
+| 100155 – 100183 | Compliance scheme | Unassigned, as are 100002's. **100155** is `CSoCCancelledAfterAcceptance` |
 
 The accepted and cancelled cases were also assigned to Regulator Admin England first, so the Completed tab shows who actioned them.
+
+**100036**, **100051**, **100126** and **100155** are not CSoC cases. Their declarations are Cancelled with an Accepted audit entry, and no submission event is published, so intake does not open a CSoC case. `progress.mjs` opens a `CSoCCancelledAfterAcceptance` case instead, already in `CANCELLED`. That type has no open state, so all four are terminal: **100036** and **100051** record Regulator Admin England as who closed them, and **100126** and **100155** stay unassigned.
+
+**Example Producer England 100020 Ltd** is one of those accepted cases, and its organisation list also returns an earlier **Cancelled** declaration for 2026 (`priorCancelledDeclarationId` in `cases.mjs`, reason "Recycling obligations changed"). That declaration has no case. On the accepted case detail, Current year includes a **View submission** link to it.
 
 Case management records them as accepted or cancelled when the seed ran, but the waste-obligations stubs say it happened a day after submission, so the two dates don't match.
 

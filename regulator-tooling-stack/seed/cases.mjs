@@ -20,6 +20,18 @@ const firstReference = 100006
 const firstSubmitted = Date.parse('2026-11-04T09:00:00Z')
 export const hour = 3_600_000
 
+// A declaration cancelled after it was accepted is its own case type, not a
+// CSoC case. Two unassigned and two completed (cancelled) seed cases use it:
+// one direct producer and one compliance scheme in each.
+export const CANCELLED_AFTER_ACCEPTANCE = 'CSoCCancelledAfterAcceptance'
+
+const cancelledAfterAcceptanceSlots = new Set([
+  'unassigned:producer',
+  'unassigned:scheme',
+  'cancelled:producer',
+  'cancelled:scheme'
+])
+
 // The B2C mock's Regulator Admin England, who is assigned the cases and
 // accepts or cancels them.
 export const regulator = {
@@ -66,22 +78,43 @@ function objectId(reference, what) {
 // Each case: its organisation's reference, type and ids, when its declaration
 // was submitted, and its outcome (accepted, cancelled, assigned or
 // unassigned), with the reason if it's cancelled.
+function organisationName(type, reference) {
+  return type === 'producer'
+    ? `Example Producer England ${reference} Ltd`
+    : `Example Scheme Operator England ${reference} Ltd`
+}
+
 export function cases() {
   const all = []
   const cancelled = { producer: 0, scheme: 0 }
+  const cancelledAfterAcceptance = new Set(cancelledAfterAcceptanceSlots)
   let reference = firstReference
   for (const { type, outcome, count } of groups) {
     for (let i = 0; i < count; i++, reference++) {
       const reasons = cancelReasons[type]
+      const slot = `${outcome}:${type}`
+      const isCancelledAfterAcceptance = cancelledAfterAcceptance.has(slot)
+      if (isCancelledAfterAcceptance) {
+        cancelledAfterAcceptance.delete(slot)
+      }
       all.push({
         reference: String(reference),
         type,
         outcome,
         organisationId: guid(reference, 'organisation'),
         declarationId: objectId(reference, 'declaration'),
+        organisationName: organisationName(type, reference),
         submitted: firstSubmitted + (reference - firstReference) * 2 * hour,
+        // Accepted 100020 keeps an earlier cancelled declaration for the same
+        // year, so case detail can link to that submission. It has no case.
+        ...(reference === 100020 && {
+          priorCancelledDeclarationId: objectId(reference, 'cancelled-declaration')
+        }),
         ...(outcome === 'cancelled' && {
           reason: reasons[cancelled[type]++ % reasons.length]
+        }),
+        ...(isCancelledAfterAcceptance && {
+          caseType: CANCELLED_AFTER_ACCEPTANCE
         })
       })
     }

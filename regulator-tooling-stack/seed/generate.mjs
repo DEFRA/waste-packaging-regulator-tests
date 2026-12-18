@@ -12,7 +12,13 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cases, guid, hour, regulator } from './cases.mjs'
+import {
+  CANCELLED_AFTER_ACCEPTANCE,
+  cases,
+  guid,
+  hour,
+  regulator
+} from './cases.mjs'
 
 // The callers' Basic credentials, which waste-obligations matches on.
 const intakeAuth =
@@ -117,8 +123,10 @@ function organisationFiles({
   reference: ref,
   type,
   outcome,
+  caseType,
   organisationId,
   declarationId,
+  priorCancelledDeclarationId,
   submitted,
   reason
 }) {
@@ -165,10 +173,37 @@ function organisationFiles({
 
   // A completed declaration says so to the frontend, but intake only creates
   // a case for a submitted one, so intake still gets it as submitted.
+  // A cancelled-after-acceptance declaration is Cancelled, with Accepted in
+  // its audit, for every caller. Intake skips it; progress.mjs opens the
+  // CSoCCancelledAfterAcceptance case.
   const declarationPath = `/organisations/${organisationId}/compliance-declarations/${declarationId}`
   let current = asSubmitted
   let declarationGets = [mapping(t.get, declarationPath, asSubmitted)]
-  if (outcome === 'accepted' || outcome === 'cancelled') {
+  if (caseType === CANCELLED_AFTER_ACCEPTANCE) {
+    const acceptedAt = iso(submitted + 12 * hour)
+    const cancelledAt = iso(submitted + 24 * hour)
+    current = {
+      ...structuredClone(asSubmitted),
+      version: 3,
+      updated: cancelledAt,
+      status: 'Cancelled',
+      audit: [
+        ...asSubmitted.audit,
+        {
+          action: 'Accepted',
+          timestamp: acceptedAt,
+          user: { ...regulator }
+        },
+        {
+          action: 'Cancelled',
+          timestamp: cancelledAt,
+          reason: reason ?? 'Recycling obligations changed',
+          user: { ...regulator }
+        }
+      ]
+    }
+    declarationGets = [mapping(t.get, declarationPath, current)]
+  } else if (outcome === 'accepted' || outcome === 'cancelled') {
     const decided = iso(submitted + 24 * hour)
     const status = outcome === 'accepted' ? 'Accepted' : 'Cancelled'
     current = {
@@ -196,9 +231,45 @@ function organisationFiles({
   obligationsMapping.request.urlPath = `/organisations/${organisationId}/obligations`
   obligationsMapping.response.jsonBody.organisationId = organisationId
 
+  // An accepted resubmit can also expose the cancelled declaration it replaced.
+  // That declaration is history only: no seed event, so intake does not open a case.
+  let historyGets = []
+  const declarationsForList = [current]
+  if (outcome === 'accepted' && priorCancelledDeclarationId) {
+    const cancelledCreated = iso(submitted - 14 * 24 * hour)
+    const cancelledAt = iso(submitted - 24 * hour)
+    const cancelled = {
+      ...structuredClone(asSubmitted),
+      id: priorCancelledDeclarationId,
+      version: 2,
+      created: cancelledCreated,
+      updated: cancelledAt,
+      status: 'Cancelled',
+      audit: [
+        {
+          action: 'Submitted',
+          timestamp: cancelledCreated,
+          user: { ...asSubmitted.audit[0].user }
+        },
+        {
+          action: 'Cancelled',
+          timestamp: cancelledAt,
+          reason: 'Recycling obligations changed',
+          user: { ...regulator }
+        }
+      ]
+    }
+    const cancelledPath = `/organisations/${organisationId}/compliance-declarations/${priorCancelledDeclarationId}`
+    historyGets = [mapping(t.get, cancelledPath, cancelled, frontendAuth)]
+    declarationsForList.unshift(cancelled)
+  }
+
   const declarationsMapping = structuredClone(t.declarations)
   declarationsMapping.request.urlPath = `/organisations/${organisationId}/compliance-declarations`
-  declarationsMapping.response.jsonBody.complianceDeclarations = [current]
+  delete declarationsMapping.response.bodyFileName
+  declarationsMapping.response.jsonBody = {
+    complianceDeclarations: declarationsForList
+  }
 
   const organisation = structuredClone(t.organisation)
   organisation.request.urlPath = `/organisations/${organisationId}`
@@ -254,19 +325,25 @@ function organisationFiles({
   event.entityId = `cdec_${declarationId}`
   event.after.organisation.id = organisationId
 
-  return {
+  const files = {
     [path.join(out.obligations, `${ref}.json`)]: {
       mappings: [
         ...declarationGets,
+        ...historyGets,
         mapping(t.patch, declarationPath, current),
         obligationsMapping,
         declarationsMapping
       ]
     },
     [path.join(out.organisations, `${ref}.json`)]: { mappings: [organisation] },
-    [path.join(out.accounts, `${ref}.json`)]: { mappings: [lookup, persons] },
-    [path.join(out.events, `${ref}.json`)]: event
+    [path.join(out.accounts, `${ref}.json`)]: { mappings: [lookup, persons] }
   }
+  // No submission event: intake would skip a non-Submitted declaration, and
+  // the case is opened directly as CSoCCancelledAfterAcceptance.
+  if (caseType !== CANCELLED_AFTER_ACCEPTANCE) {
+    files[path.join(out.events, `${ref}.json`)] = event
+  }
+  return files
 }
 
 const all = cases()
