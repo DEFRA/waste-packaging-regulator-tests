@@ -86,7 +86,7 @@ Every `up` creates the cases through intake, as in CDP, then assigns, accepts an
 
 England has 30 cases on each case-management tab for each of direct producers and compliance schemes: Unassigned, Assigned to me (as Regulator Admin England) and Completed, so each tab has a second page. Wales has a direct producer's case and Scotland a compliance scheme's. Northern Ireland has one organisation that hasn't submitted.
 
-The waste-obligations stub filters its lists by the `country` the frontend sends for the signed-in regulator's nation, and ignores every other query parameter, except England search (`status=Submitted,Accepted,Cancelled`), which also returns 100001's cancelled declaration. Accepting or cancelling a declaration there doesn't change what it returns. Case management keeps the cases' state.
+The waste-obligations stub filters its lists by the `country` the signed-in regulator's nation, and ignores every other query parameter, except the England list and search requests that send a `status` query (Pending `Submitted`, Accepted `Accepted`, and search `Submitted,Accepted,Cancelled`). Those return the hand-written cancel-and-resubmit examples: **100001** direct producer (cancelled `c4e11ed0…`, resubmitted pending `648f9017…`) and **100002** compliance scheme (cancelled `d8e22af1…`, resubmitted accepted `e4d436ee…`). Intake still reads `648f9017…` and `e4d436ee…` as submitted. Accepting or cancelling a declaration there doesn't change what it returns. Case management keeps the cases' state.
 
 ## Checking the services directly
 
