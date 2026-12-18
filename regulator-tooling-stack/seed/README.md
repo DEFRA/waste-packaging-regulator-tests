@@ -10,24 +10,24 @@ Once those are published, the `seed-case-progress` service runs `progress.mjs`. 
 
 The same ids run through the events here, the [WireMock stubs](../wiremock/README.md) and the users in [`../b2c-mock/users.json`](../b2c-mock/users.json). Change one and you'll need to change it everywhere.
 
-| Type              | Nation           | Organisation id                        | Declaration id             | Reference | Companies House |
-| ----------------- | ---------------- | -------------------------------------- | -------------------------- | --------- | --------------- |
+| Type              | Nation           | Organisation id                        | Declaration id                                                                             | Reference | Companies House |
+| ----------------- | ---------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ | --------- | --------------- |
 | Direct producer   | England          | `b6ea1162-6a88-464d-b8b2-bbfe2ef6fb84` | `648f9017b20bf2614cda0c30` (and cancelled `c4e11ed0b20bf2614cda0c29` for resubmit history) | 100001    | 00000001        |
 | Compliance scheme | England          | `159410b3-f28a-4b38-8902-2a7b057b1621` | `e4d436ee305151187162e41a` (and cancelled `d8e22af1b20bf2614cda0c31` for resubmit history) | 100002    | 00000002        |
-| Direct producer   | Wales            | `6e8b9799-ba94-41b5-803c-aadca91d716a` | `a12e31ff4695eaf348764dc4` | 100003    | 00000003        |
-| Compliance scheme | Scotland         | `e6e054d7-46fe-499c-ac1d-114d852df7d5` | `d2033ba312a9d002c72cb7a0` | 100004    | 00000004        |
-| Direct producer   | Northern Ireland | `839e70a3-f6e6-45ff-9460-6d7374d62381` | none: hasn't submitted     | 100005    | 00000005        |
+| Direct producer   | Wales            | `6e8b9799-ba94-41b5-803c-aadca91d716a` | `a12e31ff4695eaf348764dc4`                                                                 | 100003    | 00000003        |
+| Compliance scheme | Scotland         | `e6e054d7-46fe-499c-ac1d-114d852df7d5` | `d2033ba312a9d002c72cb7a0`                                                                 | 100004    | 00000004        |
+| Direct producer   | Northern Ireland | `839e70a3-f6e6-45ff-9460-6d7374d62381` | none: hasn't submitted                                                                     | 100005    | 00000005        |
 
 England also has 178 organisations that each submitted one declaration, named after their reference, such as `Example Producer England 100006 Ltd` and `Example Compliance Scheme England 100021`. The Companies House number is the reference's last digits, padded to eight. Their cases are:
 
-| References      | Type              | Case                                |
-| --------------- | ----------------- | ----------------------------------- |
-| 100006 – 100020 | Direct producer   | Accepted                            |
-| 100021 – 100035 | Compliance scheme | Accepted                            |
-| 100036 – 100050 | Direct producer   | Cancelled. **100036** is `CSoCCancelledAfterAcceptance` |
-| 100051 – 100065 | Compliance scheme | Cancelled. **100051** is `CSoCCancelledAfterAcceptance` |
-| 100066 – 100095 | Direct producer   | Assigned to Regulator Admin England |
-| 100096 – 100125 | Compliance scheme | Assigned to Regulator Admin England |
+| References      | Type              | Case                                                                      |
+| --------------- | ----------------- | ------------------------------------------------------------------------- |
+| 100006 – 100020 | Direct producer   | Accepted                                                                  |
+| 100021 – 100035 | Compliance scheme | Accepted                                                                  |
+| 100036 – 100050 | Direct producer   | Cancelled. **100036** is `CSoCCancelledAfterAcceptance`                   |
+| 100051 – 100065 | Compliance scheme | Cancelled. **100051** is `CSoCCancelledAfterAcceptance`                   |
+| 100066 – 100095 | Direct producer   | Assigned to Regulator Admin England                                       |
+| 100096 – 100125 | Compliance scheme | Assigned to Regulator Admin England                                       |
 | 100126 – 100154 | Direct producer   | Unassigned, as are 100001's. **100126** is `CSoCCancelledAfterAcceptance` |
 | 100155 – 100183 | Compliance scheme | Unassigned, as are 100002's. **100155** is `CSoCCancelledAfterAcceptance` |
 
