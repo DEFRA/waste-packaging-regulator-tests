@@ -4,20 +4,35 @@ import {
   sharedEnvironment,
   CHANGES_SHARED_DATA
 } from './fixtures.js'
-import { caseworker } from './client.js'
+import { caseworker, otherCaseworker } from './client.js'
 
 const CANCEL_REASON = 'Test cancellation.'
+
+// A concluded case: no longer assigned, closed by the caseworker.
+const closedByCaseworker = {
+  assignedToId: null,
+  assignedToName: null,
+  assignedAt: null,
+  assignedBy: null,
+  closedById: caseworker.id,
+  closedByName: caseworker.name,
+  closedAt: expect.any(String)
+}
 
 // cancel-case.yml. Concluding a case no longer calls the source system back:
 // the service renders the case's completionEvent and publishes it to SNS
 // asynchronously, so these tests check the case and its timeline, and that a
 // completion event that can't be rendered refuses the action.
+//
+// Only the case's assignee can apply an action (AMCR-724), so the tests
+// assign each case to the caseworker first. Concluding a case unassigns it
+// and records who closed it and when.
 test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
   test.skip(sharedEnvironment, CHANGES_SHARED_DATA)
 
   test.describe('cancel', () => {
     test('cancels the case and records the decision', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'cancel', {
         decision: { reason: CANCEL_REASON }
@@ -29,24 +44,29 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
         stateId: 'CANCELLED',
         isTerminal: true,
         availableActions: [],
-        decision: { reason: CANCEL_REASON }
+        decision: { reason: CANCEL_REASON },
+        ...closedByCaseworker
       })
+      expect(Date.parse(cancelled.closedAt)).not.toBeNaN()
       expect(cancelled.timeline[0]).toMatchObject({
         action: 'state-changed',
         performedById: caseworker.id,
         performedByName: caseworker.name,
+        performedAt: cancelled.closedAt,
         stateId: 'CANCELLED',
         details: {
           actionId: 'cancel',
           fromStateId: 'SUBMITTED',
           toStateId: 'CANCELLED',
+          previousAssigneeId: caseworker.id,
+          previousAssigneeName: caseworker.name,
           'decision.reason': CANCEL_REASON
         }
       })
     })
 
     test('rejects a cancel without a reason with 400', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'cancel', {
         decision: { reason: ' ' }
@@ -57,12 +77,90 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
         title: 'Invalid action',
         detail: "Action 'cancel' requires decision field 'reason'."
       })
+      const after = await (await api.getCase(created.id)).json()
+      expect(after).toMatchObject({
+        stateId: 'SUBMITTED',
+        assignedToId: caseworker.id,
+        closedById: null,
+        closedAt: null
+      })
+    })
+
+    test('records the assignee as who closed it when no actorName is sent', async ({
+      api
+    }) => {
+      const assigneeName = 'Assignee Name'
+      const created = await api.createAssignedCase(
+        // CSoC's own completion event needs {{actor.name}}, so this case's
+        // event leaves it out.
+        {
+          completionEvent: {
+            eventType: 'csoc.case.concluded',
+            payload: { status: '{{state.callbackStatus}}' }
+          }
+        },
+        { user: { ...caseworker, name: assigneeName } }
+      )
+
+      const response = await api.applyAction(created.id, 'cancel', {
+        actorName: undefined,
+        decision: { reason: CANCEL_REASON }
+      })
+
+      expect(response.status()).toBe(200)
+      expect(await response.json()).toMatchObject({
+        stateId: 'CANCELLED',
+        closedById: caseworker.id,
+        closedByName: assigneeName
+      })
+    })
+
+    test('a cancelled case can no longer be assigned or unassigned', async ({
+      api
+    }) => {
+      const created = await api.createAssignedCase()
+      await api.applyAction(created.id, 'cancel', {
+        decision: { reason: CANCEL_REASON }
+      })
+
+      const assign = await api.assignCases({
+        caseIds: [created.id],
+        assigneeId: caseworker.id,
+        assigneeName: caseworker.name
+      })
+      expect(assign.status()).toBe(200)
+      expect(await assign.json()).toEqual({
+        assigned: [],
+        failed: [
+          {
+            caseId: created.id,
+            reason: 'terminal_state',
+            message:
+              'This case has been cancelled and can no longer be assigned.'
+          }
+        ]
+      })
+
+      const unassign = await api.unassignCase(created.id)
+      expect(unassign.status()).toBe(409)
+      expect(await unassign.json()).toMatchObject({
+        title: 'Action not allowed',
+        detail: 'This case has been cancelled and can no longer be unassigned.'
+      })
+
+      const after = await (await api.getCase(created.id)).json()
+      expect(after).toMatchObject(closedByCaseworker)
+      expect(after.timeline.map((entry) => entry.action)).toEqual([
+        'state-changed',
+        'assigned',
+        'case-created'
+      ])
     })
   })
 
   test.describe('accept', () => {
     test('accepts the case with no decision', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {})
 
@@ -71,7 +169,8 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
       expect(accepted).toMatchObject({
         stateId: 'ACCEPTED',
         isTerminal: true,
-        availableActions: []
+        availableActions: [],
+        ...closedByCaseworker
       })
       expect(accepted.timeline[0]).toMatchObject({
         action: 'state-changed',
@@ -80,7 +179,9 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
         details: {
           actionId: 'accept',
           fromStateId: 'SUBMITTED',
-          toStateId: 'ACCEPTED'
+          toStateId: 'ACCEPTED',
+          previousAssigneeId: caseworker.id,
+          previousAssigneeName: caseworker.name
         }
       })
     })
@@ -100,7 +201,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
       test(`refuses an action ${label} with 400 and leaves the case open`, async ({
         api
       }) => {
-        const created = await api.createCase()
+        const created = await api.createAssignedCase()
 
         const response = await api.applyAction(created.id, 'accept', {
           [field]: value
@@ -113,7 +214,9 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
         })
         const after = await (await api.getCase(created.id)).json()
         expect(after.stateId).toBe('SUBMITTED')
+        expect(after.assignedToId).toBe(caseworker.id)
         expect(after.timeline.map((entry) => entry.action)).toEqual([
+          'assigned',
           'case-created'
         ])
       })
@@ -124,7 +227,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     test('rejects an actorName over 256 characters with 400', async ({
       api
     }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {
         actorName: 'a'.repeat(257)
@@ -139,7 +242,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     test('rejects an actorEmail over 320 characters with 400', async ({
       api
     }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {
         actorEmail: `${'a'.repeat(310)}@example.com`
@@ -152,7 +255,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     })
 
     test('trims the actorName recorded on the timeline', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {
         actorName: `  ${caseworker.name}  `
@@ -167,7 +270,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
     // The actor's name used to travel in a header, which mangled characters
     // outside Latin-1. In the body it arrives intact.
     test('keeps a name outside Latin-1 intact', async ({ api }) => {
-      const created = await api.createCase()
+      const created = await api.createAssignedCase()
 
       const response = await api.applyAction(created.id, 'accept', {
         actorName: '  Gwŷn Jones  ',
@@ -182,7 +285,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
   })
 
   test('refuses a request body over 100 KB with 413', async ({ api }) => {
-    const created = await api.createCase()
+    const created = await api.createAssignedCase()
 
     const response = await api.applyAction(created.id, 'cancel', {
       decision: { reason: 'x'.repeat(101 * 1024) }
@@ -196,7 +299,7 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
   test('rejects an action the case type does not declare with 400', async ({
     api
   }) => {
-    const created = await api.createCase()
+    const created = await api.createAssignedCase()
 
     const response = await api.applyAction(created.id, 'approve', {})
 
@@ -215,6 +318,60 @@ test.describe('Apply action (POST /cases/{id}/actions/{actionId})', () => {
 
     expect(response.status()).toBe(409)
     expect((await response.json()).title).toBe('Action not allowed')
+  })
+
+  test.describe('when the caller is not the assignee', () => {
+    test('refuses an action on an unassigned case with 409', async ({
+      api
+    }) => {
+      const created = await api.createCase()
+
+      const response = await api.applyAction(created.id, 'accept', {})
+
+      expect(response.status()).toBe(409)
+      expect(await response.json()).toMatchObject({
+        title: 'Not assigned to caller',
+        detail: `Case ${created.id} is not assigned to the caller; only its assignee can apply actions.`
+      })
+      const after = await (await api.getCase(created.id)).json()
+      expect(after).toMatchObject({ stateId: 'SUBMITTED', closedById: null })
+    })
+
+    test('refuses an action on a case assigned to someone else with 409', async ({
+      api
+    }) => {
+      const created = await api.createAssignedCase(
+        {},
+        { user: otherCaseworker }
+      )
+
+      const response = await api.applyAction(created.id, 'accept', {})
+
+      expect(response.status()).toBe(409)
+      expect((await response.json()).title).toBe('Not assigned to caller')
+      const after = await (await api.getCase(created.id)).json()
+      expect(after).toMatchObject({
+        stateId: 'SUBMITTED',
+        assignedToId: otherCaseworker.id
+      })
+    })
+
+    // The action is validated first, so a bad request still gets its own
+    // answer rather than 409.
+    test('answers a cancel without a reason with 400 before checking the assignee', async ({
+      api
+    }) => {
+      const created = await api.createCase()
+
+      const response = await api.applyAction(created.id, 'cancel', {
+        decision: { reason: ' ' }
+      })
+
+      expect(response.status()).toBe(400)
+      expect((await response.json()).detail).toBe(
+        "Action 'cancel' requires decision field 'reason'."
+      )
+    })
   })
 
   test('returns 404 for a case that does not exist', async ({ api }) => {

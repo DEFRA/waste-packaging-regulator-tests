@@ -128,6 +128,38 @@ test.describe('List cases (GET /cases)', () => {
       )
     })
 
+    // Cancelling a case unassigns it, so it leaves the assignee's list and
+    // shows as unassigned unless only open cases are asked for.
+    test('a cancelled case leaves assigneeId and joins unassigned', async ({
+      api
+    }) => {
+      const open = await api.createAssignedCase({ orgId })
+      const cancelled = await api.createAssignedCase({ orgId })
+      const cancel = await api.applyAction(cancelled.id, 'cancel', {
+        decision: { reason: 'Test cancellation.' }
+      })
+      expect(cancel.status()).toBe(200)
+
+      const assignedToMe = await (
+        await api.listCases({ orgId, assigneeId: caseworker.id })
+      ).json()
+      const unassigned = await (
+        await api.listCases({ orgId, unassigned: true })
+      ).json()
+      const openUnassigned = await (
+        await api.listCases({ orgId, unassigned: true, isTerminal: false })
+      ).json()
+
+      expect(assignedToMe.items.map((i) => i.id)).toEqual([open.id])
+      expect(unassigned.items.map((i) => i.id)).toEqual([cancelled.id])
+      expect(unassigned.items[0]).toMatchObject({
+        stateId: 'CANCELLED',
+        closedById: caseworker.id,
+        closedByName: caseworker.name
+      })
+      expect(openUnassigned.items).toEqual([])
+    })
+
     test('by producerType, repeated to match any of several', async ({
       api
     }) => {

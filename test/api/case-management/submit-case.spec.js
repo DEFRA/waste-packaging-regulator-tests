@@ -8,6 +8,7 @@ import {
   CASE_INTAKE_CLIENT_ID,
   CSOC_COMPLETION_EVENT,
   caseSubmission,
+  caseworker,
   randomOrgId
 } from './client.js'
 
@@ -144,6 +145,60 @@ test.describe('Submit case (POST /cases)', () => {
     expect(created).toMatchObject({ stateId: 'ACCEPTED', isTerminal: true })
     expect(created.submittedAt).toBe('2025-01-15T09:30:00Z')
     expect(created.availableActions).toEqual([])
+    expect(created).toMatchObject({
+      closedById: null,
+      closedByName: null,
+      closedAt: null
+    })
+  })
+
+  // submit-closed-case.yml (AMCR-757): a bulk-loaded closed case keeps who
+  // closed it and when in the source system.
+  test('keeps who closed a bulk-loaded cancelled case and when', async ({
+    api
+  }) => {
+    const closure = {
+      closedById: caseworker.id,
+      closedByName: caseworker.name,
+      closedAt: '2025-03-10T09:15:00Z'
+    }
+
+    const response = await api.submitCase(
+      caseSubmission({
+        initialState: 'CANCELLED',
+        createdAt: '2025-01-20T09:00:00Z',
+        ...closure
+      })
+    )
+
+    expect(response.status()).toBe(201)
+    const created = await response.json()
+    const expected = {
+      stateId: 'CANCELLED',
+      isTerminal: true,
+      submittedAt: '2025-01-20T09:00:00Z',
+      assignedToId: null,
+      ...closure
+    }
+    expect(created).toMatchObject(expected)
+    expect(await (await api.getCase(created.id)).json()).toMatchObject(expected)
+  })
+
+  test('treats a blank closedById as missing', async ({ api }) => {
+    const response = await api.submitCase(
+      caseSubmission({
+        initialState: 'CANCELLED',
+        closedById: '   ',
+        closedByName: caseworker.name
+      })
+    )
+
+    expect(response.status()).toBe(201)
+    expect(await response.json()).toMatchObject({
+      closedById: null,
+      closedByName: caseworker.name,
+      closedAt: null
+    })
   })
 
   const invalidSubmissions = [
@@ -200,6 +255,28 @@ test.describe('Submit case (POST /cases)', () => {
       detail: "'initialState' must be a state of case type 'CSoC'."
     },
     {
+      name: 'closure fields on a case that starts open',
+      overrides: {
+        closedById: caseworker.id,
+        closedByName: caseworker.name,
+        closedAt: '2025-03-10T09:15:00Z'
+      },
+      detail:
+        "'closedById', 'closedByName' and 'closedAt' are only accepted for a case that starts in a terminal state."
+    },
+    {
+      name: 'a closedByName over 256 characters',
+      overrides: { initialState: 'CANCELLED', closedByName: 'a'.repeat(257) },
+      detail: "'closedByName' must be 256 characters or fewer."
+    },
+    {
+      // Rejected while the body is read, so there is no detail.
+      name: 'a closedAt that is not a date-time',
+      overrides: { initialState: 'CANCELLED', closedAt: 'not a date' },
+      title: 'Bad Request',
+      detail: undefined
+    },
+    {
       name: 'malformed displayData',
       overrides: { displayData: { organisationName: { value: 'x' } } },
       detail: /^'displayData\.organisationName' must be /
@@ -213,7 +290,11 @@ test.describe('Submit case (POST /cases)', () => {
       expect(response.status()).toBe(400)
       const problem = await response.json()
       expect(problem.title).toBe(title ?? 'Invalid request')
-      expect(problem.detail).toMatch(detail)
+      if (detail === undefined) {
+        expect(problem).not.toHaveProperty('detail')
+      } else {
+        expect(problem.detail).toMatch(detail)
+      }
     })
   }
 })

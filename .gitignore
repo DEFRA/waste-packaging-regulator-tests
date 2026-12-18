@@ -12,6 +12,7 @@ coverage
 .env.local
 .cursor/
 scripts/
+evidence/
 # ...but not the compose init scripts (localstack topics/queues, mongodb)
 !docker/scripts/
 .husky/prepare-commit-msg
