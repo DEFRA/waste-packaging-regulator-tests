@@ -78,6 +78,7 @@ services:
 ################################################################################
   waste-packaging-regulators-fe:
     image: defradigital/waste-packaging-regulators-fe:${FE_VERSION:-latest}
+    pull_policy: always
     platform: linux/amd64
     env_file:
       - ./docker/config/waste-packaging-regulators-fe.env
@@ -89,7 +90,7 @@ services:
       start_period: 5s
       retries: 10
     environment:
-      MOCK_API: ${MOCK_API:-true}
+      MOCK_API: ${MOCK_API:-false}
       MOCK_AUTH: 'true'
       CASE_MANAGEMENT_ENABLED: 'true'
       # The case list (/cases) calls case management by its compose service
@@ -126,6 +127,7 @@ services:
 
   waste-regulator-case-management:
     image: defradigital/waste-regulator-case-management:${CASE_MANAGEMENT_VERSION:-latest}
+    pull_policy: always
     platform: linux/amd64
     env_file:
       - ./docker/config/waste-regulator-case-management.env
@@ -172,6 +174,7 @@ services:
 
   waste-case-intake-processor:
     image: defradigital/waste-case-intake-processor:${CASE_INTAKE_VERSION:-latest}
+    pull_policy: always
     platform: linux/amd64
     network_mode: service:waste-regulator-case-management
     environment:

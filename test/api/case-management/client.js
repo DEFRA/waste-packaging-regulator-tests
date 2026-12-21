@@ -98,14 +98,29 @@ export function randomOrgId() {
   return String(randomInt(100000, 1000000))
 }
 
+// The display fields waste-case-intake-processor always sends (see
+// BuildDisplayData in CsocCaseIntakeMapper.cs), so the regulator frontend can
+// show the organisation's name. Intake sends obligationYear as a string typed
+// 'number', and so does this.
+export function caseDisplayData(orgId) {
+  return {
+    organisationName: { value: `Packaging Ltd ${orgId}`, type: 'string' },
+    obligationYear: { value: '2026', type: 'number' }
+  }
+}
+
+// A submission as intake sends it. A test that passes its own displayData
+// replaces the default one whole.
 export function caseSubmission(overrides = {}) {
+  const orgId = overrides.orgId ?? randomOrgId()
   return {
     caseType: 'CSoC',
     sourceSystemId: randomUUID(),
     completionEvent: CSOC_COMPLETION_EVENT,
     nation: caseworker.nation,
-    orgId: randomOrgId(),
+    orgId,
     producerType: 'DIRECT_PRODUCER',
+    displayData: caseDisplayData(orgId),
     ...overrides
   }
 }
