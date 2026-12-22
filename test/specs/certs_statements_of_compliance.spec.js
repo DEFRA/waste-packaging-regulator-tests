@@ -30,6 +30,18 @@ test.describe('Certificates and Statements of Compliance', () => {
     )
   })
 
+  // Journey compose runs regulators-fe with CASE_MANAGEMENT_ENABLED=true, so
+  // search uses Case Management and shows case list columns, not WO recycling
+  // obligation columns.
+  const caseManagementSearchColumnHeadings = [
+    'Organisation name',
+    'Organisation ID',
+    'Submission status',
+    'Date submitted',
+    'Assigned to',
+    'Actioned by'
+  ]
+
   test.describe('Search by organisation name or ID', () => {
     // Runs against real data, so the term is taken from a row already on the
     // page rather than hard-coded. A tab with no records cannot supply one, so
@@ -109,13 +121,9 @@ test.describe('Certificates and Statements of Compliance', () => {
         'accepted'
       )
 
-      await expect(certificatesPage.searchResultsColumnHeadings).toHaveText([
-        'Organisation name',
-        'Organisation ID',
-        'Submission status',
-        'Recycling obligations',
-        'Percentage met'
-      ])
+      await expect(certificatesPage.searchResultsColumnHeadings).toHaveText(
+        caseManagementSearchColumnHeadings
+      )
     })
 
     test('shows the compliance scheme columns', async ({ page }) => {
@@ -126,13 +134,9 @@ test.describe('Certificates and Statements of Compliance', () => {
         'accepted'
       )
 
-      await expect(certificatesPage.searchResultsColumnHeadings).toHaveText([
-        'Organisation name',
-        'Organisation ID',
-        'Submission status',
-        'Recycling obligations',
-        'Regulation 43'
-      ])
+      await expect(certificatesPage.searchResultsColumnHeadings).toHaveText(
+        caseManagementSearchColumnHeadings
+      )
     })
 
     test('stays on the same organisation type and tab', async ({ page }) => {
