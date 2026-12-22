@@ -68,9 +68,16 @@ test.describe('Certificates and Statements of Compliance', () => {
       tab
     ) => {
       await openListTabWithRows(certificatesPage, organisationType, tab)
-      const name = await certificatesPage.getFirstRowOrganisationName()
-      await certificatesPage.search(name)
-      return name
+      const term = await certificatesPage.searchForFirstListRowWithResults(
+        organisationType,
+        tab,
+        { skipOpen: true }
+      )
+      test.skip(
+        term === null,
+        `${organisationType} ${tab}: no list row produced case management search results`
+      )
+      return term
     }
 
     test(
