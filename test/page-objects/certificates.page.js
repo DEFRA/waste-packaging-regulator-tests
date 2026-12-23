@@ -177,10 +177,6 @@ class CertificatesPage extends Page {
     return null
   }
 
-  get listTabTableRows() {
-    return this.page.locator('.govuk-tabs tbody.govuk-table__body tr')
-  }
-
   async search(term) {
     await this.searchInput.fill(term)
     await this.searchButton.click()
@@ -188,59 +184,6 @@ class CertificatesPage extends Page {
 
   async clearSearch() {
     await this.clearSearchLink.click()
-  }
-
-  // Case Management search reads the case mock, not the Waste Obligations list.
-  // The first visible list row may not produce any search hits (org name or year
-  // may differ), so walk a bounded set of rows and try organisation ID as well.
-  async searchForFirstListRowWithResults(
-    organisationType,
-    tab,
-    { maxRows = 10, skipOpen = false } = {}
-  ) {
-    if (!skipOpen) {
-      await this.openListTab(organisationType, tab)
-    }
-
-    const count = await this.listTabTableRows.count()
-    const attempts = Math.min(count, maxRows)
-
-    for (let i = 0; i < attempts; i++) {
-      const row = this.listTabTableRows.nth(i)
-      const name = (
-        await row.locator(':is(td, th):first-child a').innerText()
-      ).trim()
-      const ref = (
-        await row.locator(':is(td, th):nth-child(2)').innerText()
-      ).trim()
-
-      for (const term of [ref, name]) {
-        if (!term) {
-          continue
-        }
-
-        await this.search(term)
-        await this.page.waitForURL(
-          (url) => url.searchParams.get('search') === term
-        )
-
-        if (
-          (await this.searchResultsTable.count()) > 0 &&
-          (await this.searchResultRows.count()) > 0
-        ) {
-          return term
-        }
-
-        if (await this.clearSearchLink.isVisible()) {
-          await this.clearSearch()
-          await this.page.waitForURL((url) => !url.searchParams.get('search'))
-        } else {
-          await this.openListTab(organisationType, tab)
-        }
-      }
-    }
-
-    return null
   }
 
   get downloadCsvButton() {
